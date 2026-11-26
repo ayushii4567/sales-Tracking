@@ -35,7 +35,7 @@ export async function getCurrentBrowserLocation() {
 
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            errorMsg = 'GPS location permission denied. You can enable location in browser settings or use Demo Raipur coordinates for testing.';
+            errorMsg = 'GPS location permission denied. Please enable location permissions in your browser settings and try again.';
             code = 'PERMISSION_DENIED';
             break;
           case error.POSITION_UNAVAILABLE:
@@ -65,7 +65,7 @@ export async function getCurrentBrowserLocation() {
  * Fallback sample location for testing/demo when device GPS is unavailable or permission denied.
  * Always explicitly marked with isSimulated: true.
  */
-export function getSimulatedDemoLocation(areaName = 'Raipur Commercial Market') {
+export function getSimulatedDemoLocation() {
   // Variations around Raipur coordinates (21.2514° N, 81.6296° E)
   const jitterLat = (Math.random() - 0.5) * 0.008;
   const jitterLng = (Math.random() - 0.5) * 0.008;
@@ -77,6 +77,6 @@ export function getSimulatedDemoLocation(areaName = 'Raipur Commercial Market') 
     accuracy: Math.floor(10 + Math.random() * 15),
     isSimulated: true,
     timestamp: new Date().toISOString(),
-    statusText: 'Sample Demo Location (Raipur, C.G.)'
+    statusText: 'Development Test Location'
   };
 }

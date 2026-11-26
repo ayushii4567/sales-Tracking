@@ -3,18 +3,15 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import {
-  LayoutDashboard,
   Users,
   MapPin,
-  ShoppingBag,
-  CalendarCheck,
   PlayCircle,
   Clock,
-  User,
   Shield,
   X,
   Compass,
-  Settings
+  CheckCircle2,
+  Building2
 } from 'lucide-react';
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -24,30 +21,22 @@ export default function Sidebar({ isOpen, onClose }) {
   const activeVisit = !isAdmin && currentUser ? getActiveVisitForEmployee(currentUser.id) : null;
 
   const adminNav = [
-    { label: 'Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Sales Employees', path: '/admin/employees', icon: Users },
-    { label: 'Visit Tracking', path: '/admin/visits', icon: MapPin },
-    { label: 'Order Management', path: '/admin/orders', icon: ShoppingBag },
-    { label: 'Daily Summary', path: '/admin/daily-summary', icon: CalendarCheck },
-    { label: 'Account Settings', path: '/admin/settings', icon: Settings }
+    { label: 'Visits & Live Tracking', path: '/admin/visits', icon: MapPin },
+    { label: 'Sales Representatives', path: '/admin/employees', icon: Users }
   ];
 
   const employeeNav = [
-    { label: 'My Dashboard', path: '/employee/dashboard', icon: LayoutDashboard },
     {
-      label: activeVisit ? 'Active Visit (Running)' : 'Start Visit (GPS)',
+      label: activeVisit ? 'Visit In-Progress' : 'Start Field Visit',
       path: '/employee/visit-action',
       icon: PlayCircle,
-      badge: activeVisit ? 'Live' : null
+      badge: activeVisit ? 'Active' : null
     },
-    { label: 'My Visit History', path: '/employee/visits', icon: Clock },
-    { label: 'My Orders', path: '/employee/orders', icon: ShoppingBag },
-    { label: 'Daily Summary', path: '/employee/daily-summary', icon: CalendarCheck },
-    { label: 'My Profile', path: '/employee/profile', icon: User },
-    { label: 'Account Settings', path: '/employee/settings', icon: Settings }
+    { label: 'Visit History', path: '/employee/visits', icon: Clock }
   ];
 
   const navItems = isAdmin ? adminNav : employeeNav;
+  const sectionLabel = isAdmin ? 'Field Operations' : 'Sales Field Portal';
 
   return (
     <>
@@ -59,98 +48,108 @@ export default function Sidebar({ isOpen, onClose }) {
         />
       )}
 
-      {/* Sidebar container */}
+      {/* Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-[#102B5C] text-white flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-40 w-60 flex flex-col transition-transform duration-200 ease-out lg:translate-x-0 bg-slate-950 text-white ${
           isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
+        style={{ borderRight: '1px solid #1E293B' }}
       >
         {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 bg-[#0C224B]">
+        <div className="flex items-center justify-between px-5 h-14 shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#2456D6] to-[#4F8CFF] flex items-center justify-center font-black text-sm text-white shadow-md shadow-blue-500/30">
-              INS
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white tracking-wider shrink-0 shadow-xs">
+              <Building2 className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-sm tracking-wider text-white">
-                  iNext Track
+                <span className="text-white font-semibold text-sm tracking-tight leading-none">
+                  FieldTrack Pro
                 </span>
-                <span className="text-[9px] bg-[#2456D6] text-white font-mono font-semibold px-1 py-0.5 rounded">
-                  v1.0
+                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  Enterprise
                 </span>
               </div>
-              <p className="text-[10px] text-blue-200/80 tracking-tight">
-                Thinking Beyond
+              <p className="text-[10px] mt-0.5 text-slate-400">
+                Sales Field Tracking System
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="lg:hidden p-1.5 text-blue-200 hover:text-white rounded-lg hover:bg-white/10"
+            className="lg:hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Role Badge Banner */}
-        <div className="px-5 py-3 border-b border-white/5 bg-white/5 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#4F8CFF]" />
-            <span className="text-slate-300 font-medium">Logged Role:</span>
+        {/* User Role Badge */}
+        <div className="flex items-center justify-between px-5 py-2.5 shrink-0 bg-slate-900/60 border-b border-slate-850 text-xs">
+          <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
+            <Shield className="w-3.5 h-3.5 text-blue-400" />
+            <span>Account Role</span>
           </div>
-          <span className="font-bold text-[#4F8CFF] uppercase text-[11px] tracking-wider">
-            {isAdmin ? 'Admin' : 'Sales Rep'}
+          <span className="font-semibold text-blue-400 text-[11px] tracking-wide uppercase">
+            {isAdmin ? 'Administrator' : 'Sales Representative'}
           </span>
         </div>
 
-        {/* Navigation list */}
-        <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-blue-300/60">
-            {isAdmin ? 'Management Navigation' : 'Field Operations'}
+        {/* Navigation Section */}
+        <nav className="flex-1 overflow-y-auto px-3 pt-4 pb-3 space-y-1">
+          <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+            {sectionLabel}
           </div>
 
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                onClick={() => {
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className={({ isActive }) =>
-                  `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                    isActive
-                      ? 'bg-[#2456D6] text-white shadow-md shadow-blue-600/30 font-bold'
-                      : 'text-slate-300 hover:text-white hover:bg-white/8'
-                  }`
-                }
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className="w-4.5 h-4.5 shrink-0" />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-400 text-slate-900 animate-pulse">
-                    {item.badge}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
+          <div className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => { if (window.innerWidth < 1024) onClose(); }}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
+                      isActive
+                        ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {item.badge && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950">
+                          {item.badge}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Quick GPS Status / Info Card */}
-        <div className="p-4 border-t border-white/10 bg-[#0C224B]">
-          <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs">
-            <div className="flex items-center gap-2 text-[#4F8CFF] font-bold text-[11px] mb-1">
-              <Compass className="w-3.5 h-3.5" />
-              <span>GPS Mode: Check-in/Out</span>
+        {/* Bottom System Status */}
+        <div className="p-3.5 border-t border-slate-850 bg-slate-950">
+          <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 text-xs space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-slate-400 flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-blue-400" />
+                <span>GPS Location Engine</span>
+              </span>
+              <span className="text-emerald-400 font-medium flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" /> Ready
+              </span>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">
-              Records location only at check-in & check-out per quotation scope.
+            <p className="text-[10px] text-slate-400 leading-normal">
+              High-accuracy on-site check-in & check-out coordinates verification.
             </p>
           </div>
         </div>

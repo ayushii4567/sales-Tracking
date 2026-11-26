@@ -7,22 +7,12 @@ import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 
 // Admin Pages
-import AdminDashboard from './pages/admin/AdminDashboard';
 import EmployeeManagement from './pages/admin/EmployeeManagement';
 import VisitTrackingAdmin from './pages/admin/VisitTrackingAdmin';
-import OrderManagementAdmin from './pages/admin/OrderManagementAdmin';
-import DailySummaryAdmin from './pages/admin/DailySummaryAdmin';
 
 // Employee Pages
-import EmployeeDashboard from './pages/employee/EmployeeDashboard';
 import VisitActionPage from './pages/employee/VisitActionPage';
 import EmployeeVisitsPage from './pages/employee/EmployeeVisitsPage';
-import EmployeeOrdersPage from './pages/employee/EmployeeOrdersPage';
-import EmployeeDailySummary from './pages/employee/EmployeeDailySummary';
-import EmployeeProfile from './pages/employee/EmployeeProfile';
-
-// Shared Settings Page
-import AccountSettings from './pages/common/AccountSettings';
 
 /**
  * Role-Based Route Guard Component
@@ -35,8 +25,7 @@ function ProtectedRoleRoute({ allowedRole, children }) {
   }
 
   if (currentUser?.role !== allowedRole) {
-    // If Admin attempts to access Employee page or vice versa, redirect to respective home
-    const fallback = currentUser?.role === 'admin' ? '/admin/dashboard' : '/employee/dashboard';
+    const fallback = currentUser?.role === 'admin' ? '/admin/visits' : '/employee/visit-action';
     return <Navigate to={fallback} replace />;
   }
 
@@ -67,7 +56,7 @@ export default function AppRouter() {
           index
           element={
             <Navigate
-              to={isAdmin ? '/admin/dashboard' : '/employee/dashboard'}
+              to={isAdmin ? '/admin/visits' : '/employee/visit-action'}
               replace
             />
           }
@@ -76,9 +65,13 @@ export default function AppRouter() {
         {/* ADMIN ROUTES */}
         <Route
           path="admin/dashboard"
+          element={<Navigate to="/admin/visits" replace />}
+        />
+        <Route
+          path="admin/visits"
           element={
             <ProtectedRoleRoute allowedRole="admin">
-              <AdminDashboard />
+              <VisitTrackingAdmin />
             </ProtectedRoleRoute>
           }
         />
@@ -90,47 +83,11 @@ export default function AppRouter() {
             </ProtectedRoleRoute>
           }
         />
-        <Route
-          path="admin/visits"
-          element={
-            <ProtectedRoleRoute allowedRole="admin">
-              <VisitTrackingAdmin />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="admin/orders"
-          element={
-            <ProtectedRoleRoute allowedRole="admin">
-              <OrderManagementAdmin />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="admin/daily-summary"
-          element={
-            <ProtectedRoleRoute allowedRole="admin">
-              <DailySummaryAdmin />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="admin/settings"
-          element={
-            <ProtectedRoleRoute allowedRole="admin">
-              <AccountSettings />
-            </ProtectedRoleRoute>
-          }
-        />
 
         {/* SALES EMPLOYEE ROUTES */}
         <Route
           path="employee/dashboard"
-          element={
-            <ProtectedRoleRoute allowedRole="sales_rep">
-              <EmployeeDashboard />
-            </ProtectedRoleRoute>
-          }
+          element={<Navigate to="/employee/visit-action" replace />}
         />
         <Route
           path="employee/visit-action"
@@ -145,38 +102,6 @@ export default function AppRouter() {
           element={
             <ProtectedRoleRoute allowedRole="sales_rep">
               <EmployeeVisitsPage />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="employee/orders"
-          element={
-            <ProtectedRoleRoute allowedRole="sales_rep">
-              <EmployeeOrdersPage />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="employee/daily-summary"
-          element={
-            <ProtectedRoleRoute allowedRole="sales_rep">
-              <EmployeeDailySummary />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="employee/profile"
-          element={
-            <ProtectedRoleRoute allowedRole="sales_rep">
-              <EmployeeProfile />
-            </ProtectedRoleRoute>
-          }
-        />
-        <Route
-          path="employee/settings"
-          element={
-            <ProtectedRoleRoute allowedRole="sales_rep">
-              <AccountSettings />
             </ProtectedRoleRoute>
           }
         />

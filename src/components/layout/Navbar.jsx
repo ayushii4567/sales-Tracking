@@ -1,240 +1,194 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import {
   Menu,
-  RotateCcw,
   Calendar,
   LogOut,
-  UserCheck,
-  Briefcase,
   ChevronDown,
-  Settings
+  Bell,
+  Search,
+  CheckCircle2
 } from 'lucide-react';
-import Badge from '../common/Badge';
+
+const PAGE_TITLES = {
+  '/admin/visits': 'Field Visits & Verification',
+  '/admin/employees': 'Sales Representatives',
+  '/employee/visit-action': 'On-Site Field Visit',
+  '/employee/visits': 'My Visit Records'
+};
+const PAGE_SECTIONS = {
+  '/admin/visits': 'Administration',
+  '/admin/employees': 'Administration',
+  '/employee/visit-action': 'Field Operations',
+  '/employee/visits': 'Field Operations'
+};
 
 export default function Navbar({ onToggleSidebar }) {
   const navigate = useNavigate();
-  const { currentUser, logout, switchDemoRole, isAdmin } = useAuth();
-  const { selectedDate, setSelectedDate, resetDemoData } = useData();
+  const location = useLocation();
+  const { currentUser, logout, isAdmin } = useAuth();
+  const { selectedDate, setSelectedDate } = useData();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    if (isUserMenuOpen) document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isUserMenuOpen]);
 
   const availableDates = [
-    { label: "Today (14 Oct)", value: '2026-10-14' },
-    { label: "Yesterday (13 Oct)", value: '2026-10-13' },
-    { label: "12 Oct 2026", value: '2026-10-12' },
-    { label: "11 Oct 2026", value: '2026-10-11' },
-    { label: "All Dates", value: 'all' }
+    { label: 'Today', value: '2026-10-14' },
+    { label: 'Yesterday', value: '2026-10-13' },
+    { label: '12 Oct 2026', value: '2026-10-12' },
+    { label: '11 Oct 2026', value: '2026-10-11' },
+    { label: 'All Dates', value: 'all' }
   ];
 
-  return (
-    <>
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-        <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Left: Mobile hamburger & breadcrumb/title */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onToggleSidebar}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              aria-label="Toggle Navigation"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+  const pageTitle = PAGE_TITLES[location.pathname] || 'Dashboard';
+  const pageSection = PAGE_SECTIONS[location.pathname] || 'Workspace';
 
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">
-                iNext Solutions
-              </span>
-              <span className="text-slate-300 hidden sm:inline">/</span>
-              <div className="flex items-center gap-2.5">
-                <span className="text-base font-bold text-slate-800">
-                  {isAdmin ? 'Admin Management Portal' : 'Sales Field Portal'}
-                </span>
-                <Badge
-                  status={isAdmin ? 'Admin' : 'Sales Rep'}
-                  variant={isAdmin ? 'info' : 'sales_rep'}
-                />
-              </div>
-            </div>
+  const initials = currentUser?.name
+    ? currentUser.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
+    : 'U';
+
+  return (
+    <header
+      className="sticky top-0 z-30 bg-white"
+      style={{ borderBottom: '1px solid #E2E8F0', boxShadow: '0 1px 2px rgba(15,23,42,0.03)' }}
+    >
+      <div className="px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+
+        {/* LEFT: Mobile hamburger + Clean Breadcrumbs */}
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={onToggleSidebar}
+            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            aria-label="Toggle Navigation"
+          >
+            <Menu className="w-[18px] h-[18px]" />
+          </button>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs text-slate-400 font-medium hidden sm:inline shrink-0">
+              {pageSection}
+            </span>
+            <span className="text-slate-300 hidden sm:inline text-xs">/</span>
+            <h1 className="text-sm font-semibold text-slate-900 truncate tracking-tight">
+              {pageTitle}
+            </h1>
+          </div>
+        </div>
+
+        {/* RIGHT: Live Status, Date Filter, Notifications & Profile */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+
+          {/* System Online Status */}
+          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Live Sync Active</span>
           </div>
 
-          {/* Right: Date selector, Reset, Role switcher, User profile */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Date filter dropdown */}
-            <div className="relative hidden md:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-slate-700">
-              <Calendar className="w-4 h-4 text-[#2456D6]" />
-              <span className="font-semibold text-slate-500">Filter:</span>
-              <select
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent font-medium text-slate-800 focus:outline-hidden cursor-pointer text-sm"
-              >
-                {availableDates.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Reset Demo Data button */}
-            <button
-              onClick={() => setIsResetConfirmOpen(true)}
-              className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Reset Demo Data to Initial Seed"
+          {/* Date filter */}
+          <div
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs"
+            style={{ background: '#F8FAFC', borderColor: '#E2E8F0', color: '#475569' }}
+          >
+            <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span className="text-slate-500 font-medium text-[11px]">Date:</span>
+            <select
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer text-xs"
             >
-              <RotateCcw className="w-4 h-4 text-slate-500" />
-              <span className="hidden xl:inline">Reset Demo</span>
-            </button>
+              {availableDates.map((d) => (
+                <option key={d.value} value={d.value}>{d.label}</option>
+              ))}
+            </select>
+          </div>
 
-            {/* Role switch toggle pill for fast client presentation */}
-            <div className="hidden lg:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-sm">
-              <button
-                onClick={() => switchDemoRole('admin')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                  isAdmin
-                    ? 'bg-white text-[#102B5C] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Admin
-              </button>
-              <button
-                onClick={() => switchDemoRole('sales')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                  !isAdmin
-                    ? 'bg-white text-[#2456D6] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Sales Rep
-              </button>
-            </div>
+          {/* Notifications icon */}
+          <button
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors relative cursor-pointer"
+            title="System Notifications"
+            aria-label="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-blue-600 rounded-full"></span>
+          </button>
 
-            {/* User Profile dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-2.5 p-1.5 pl-2.5 rounded-xl hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-all text-left cursor-pointer"
-              >
+          {/* User Profile */}
+          <div className="relative" ref={userMenuRef}>
+            <button
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+              className="flex items-center gap-2.5 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              {currentUser?.avatar ? (
                 <img
-                  src={currentUser?.avatar}
-                  alt={currentUser?.name}
-                  className="w-9 h-9 rounded-xl object-cover ring-2 ring-blue-500/20"
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200"
                 />
-                <div className="hidden sm:block text-sm">
-                  <p className="font-bold text-slate-900 leading-tight">
-                    {currentUser?.name}
-                  </p>
-                  <p className="text-slate-400 text-xs uppercase font-mono">
-                    {currentUser?.id}
-                  </p>
-                </div>
-                <ChevronDown className="w-4 h-4 text-slate-400" />
-              </button>
-
-              {isUserMenuOpen && (
+              ) : (
                 <div
-                  className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-                  onClick={() => setIsUserMenuOpen(false)}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold"
+                  style={{ background: '#0F172A' }}
                 >
-                  <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-sm font-bold text-slate-900">{currentUser?.name}</p>
-                    <p className="text-xs text-slate-500 truncate">{currentUser?.email}</p>
-                    <div className="mt-1.5">
-                      <span className="text-xs bg-blue-50 text-[#2456D6] px-2 py-0.5 rounded-md font-semibold">
-                        {currentUser?.designation || currentUser?.role}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="py-1 border-b border-slate-100">
-                    <button
-                      onClick={() => {
-                        setIsUserMenuOpen(false);
-                        navigate(isAdmin ? '/admin/settings' : '/employee/settings');
-                      }}
-                      className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:text-[#2456D6] hover:bg-blue-50/50 flex items-center gap-2.5 font-semibold cursor-pointer transition-colors"
-                    >
-                      <Settings className="w-4 h-4 text-slate-500" />
-                      <span>Account Settings</span>
-                    </button>
-                  </div>
-
-                  <div className="py-1.5">
-                    <div className="px-4 py-1 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                      Switch Demo Role
-                    </div>
-                    <button
-                      onClick={() => switchDemoRole('admin')}
-                      className={`w-full text-left px-4 py-2 text-sm flex items-center justify-between hover:bg-slate-50 cursor-pointer ${
-                        isAdmin ? 'font-bold text-[#102B5C] bg-blue-50/40' : 'text-slate-700'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Briefcase className="w-4 h-4 text-[#2456D6]" /> Login as Admin (INS001)
-                      </span>
-                      {isAdmin && <span className="text-emerald-600 text-sm font-bold">✓</span>}
-                    </button>
-                    <button
-                      onClick={() => switchDemoRole('sales')}
-                      className={`w-full text-left px-4 py-2 text-sm flex items-center justify-between hover:bg-slate-50 cursor-pointer ${
-                        !isAdmin ? 'font-bold text-[#2456D6] bg-blue-50/40' : 'text-slate-700'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <UserCheck className="w-4 h-4 text-indigo-600" /> Login as Sales Rep (EMP101)
-                      </span>
-                      {!isAdmin && <span className="text-emerald-600 text-sm font-bold">✓</span>}
-                    </button>
-                  </div>
-
-                  <div className="border-t border-slate-100 pt-1.5 mt-1">
-                    <button
-                      onClick={logout}
-                      className="w-full text-left px-4 py-2 text-sm text-rose-600 font-semibold hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" /> Sign Out
-                    </button>
-                  </div>
+                  {initials}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </header>
+              <div className="hidden sm:block text-left">
+                <p className="text-xs font-semibold text-slate-900 leading-tight">{currentUser?.name}</p>
+                <p className="text-[10px] text-slate-500 font-medium leading-tight">
+                  {currentUser?.designation || (isAdmin ? 'Admin' : 'Sales Representative')}
+                </p>
+              </div>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-slate-400 transition-transform duration-150"
+                style={{ transform: isUserMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+              />
+            </button>
 
-      {/* Reset Confirmation Modal */}
-      {isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
-            <h4 className="text-base font-bold text-slate-900 mb-2">Reset Demo Data?</h4>
-            <p className="text-sm text-slate-600 mb-5">
-              This will reset all visits, orders, and employee changes back to the initial demo seed data.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+            {/* Profile Dropdown */}
+            {isUserMenuOpen && (
+              <div
+                className="absolute right-0 mt-1.5 w-60 bg-white rounded-xl border py-1.5 z-50 shadow-lg"
+                style={{ borderColor: '#E2E8F0' }}
               >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  resetDemoData();
-                  setIsResetConfirmOpen(false);
-                }}
-                className="px-4 py-2 rounded-xl text-sm font-bold bg-[#102B5C] hover:bg-blue-900 text-white shadow-xs cursor-pointer"
-              >
-                Yes, Reset Data
-              </button>
-            </div>
+                <div className="px-4 py-2.5 border-b border-slate-100">
+                  <p className="text-xs font-semibold text-slate-900 leading-tight">{currentUser?.name}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">{currentUser?.email}</p>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      ID: {currentUser?.id}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                      {isAdmin ? 'System Administrator' : 'Field Sales Rep'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-1">
+                  <button
+                    onClick={() => { logout(); setIsUserMenuOpen(false); }}
+                    className="w-full text-left px-3 py-2 text-xs text-rose-600 font-medium rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-rose-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      )}
-    </>
+      </div>
+    </header>
   );
 }

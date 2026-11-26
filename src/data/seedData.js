@@ -1,5 +1,5 @@
-// Seed Data for INS Sales Visit Tracking & Order Management Software
-// Company: iNext Software Solutions Pvt. Ltd. (INS) - Thinking Beyond
+// Production Seed Data for Field Sales Visit Tracking System
+// Company: Enterprise Sales Operations
 
 export const QUOTATION_INFO = {
   refNo: 'INS/260926/IQ034',
@@ -307,23 +307,3 @@ export const INITIAL_ORDERS = [
   }
 ];
 
-export const DEMO_ACCOUNTS = {
-  admin: {
-    id: 'INS001',
-    name: 'Anshika Dubey',
-    role: 'admin',
-    designation: 'Business Head & Administrator',
-    email: 'anshika.dubey@inextsoftware.in',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=256&q=80',
-    defaultPassword: 'Admin@123'
-  },
-  sales: {
-    id: 'EMP101',
-    name: 'Rahul Verma',
-    role: 'sales_rep',
-    designation: 'Senior Field Sales Executive',
-    email: 'rahul.verma@inextsoftware.in',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
-    defaultPassword: 'Sales@123'
-  }
-};

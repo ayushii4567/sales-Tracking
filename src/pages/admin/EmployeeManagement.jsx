@@ -10,6 +10,8 @@ import {
   Filter,
   Edit2,
   Eye,
+  EyeOff,
+  Lock,
   Power,
   ShieldCheck,
   Phone,
@@ -45,9 +47,12 @@ export default function EmployeeManagement() {
     email: '',
     phone: '',
     territory: 'Raipur Central Market',
+    password: '',
     status: 'Active'
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef(null);
 
   const handlePhotoSelect = (e) => {
@@ -60,17 +65,43 @@ export default function EmployeeManagement() {
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      showToast('Image size exceeds 5MB limit', 'warning');
+      showToast('Raw image size exceeds 5MB limit', 'warning');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = (uploadEvent) => {
       const dataUrl = uploadEvent.target?.result;
-      if (dataUrl) {
-        setFormData((prev) => ({ ...prev, avatar: dataUrl }));
-        showToast(`Photo "${file.name}" selected from folder!`, 'success');
-      }
+      if (!dataUrl || typeof dataUrl !== 'string') return;
+
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+        if (compressedUrl.length > 500000) {
+          showToast('Compressed image is still too large. Please choose another photo.', 'error');
+          return;
+        }
+
+        setFormData((prev) => ({ ...prev, avatar: compressedUrl }));
+        showToast(`Photo "${file.name}" optimized and ready!`, 'success');
+      };
+      img.onerror = () => {
+        showToast('Could not process selected image file.', 'error');
+      };
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -89,11 +120,18 @@ export default function EmployeeManagement() {
   });
 
   // Validation
-  const validateForm = () => {
+  const validateForm = (isEdit = false) => {
     const errors = {};
     if (!formData.name.trim()) errors.name = 'Employee name is required';
     if (!formData.phone.trim()) errors.phone = 'Mobile number is required';
     if (!formData.email.trim()) errors.email = 'Email address is required';
+    if (!isEdit) {
+      if (!formData.password || formData.password.length < 8) {
+        errors.password = 'Initial password must be at least 8 characters';
+      }
+    } else if (formData.password && formData.password.length < 8) {
+      errors.password = 'New password must be at least 8 characters';
+    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -104,9 +142,11 @@ export default function EmployeeManagement() {
       email: '',
       phone: '',
       territory: 'Raipur Central & Pandri',
+      password: '',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
       status: 'Active'
     });
+    setShowPassword(false);
     setFormErrors({});
     setIsAddModalOpen(true);
   };
@@ -118,9 +158,11 @@ export default function EmployeeManagement() {
       email: emp.email,
       phone: emp.phone,
       territory: emp.territory,
+      password: '',
       avatar: emp.avatar,
       status: emp.status
     });
+    setShowPassword(false);
     setFormErrors({});
     setIsEditModalOpen(true);
   };
@@ -130,20 +172,35 @@ export default function EmployeeManagement() {
     setIsDrawerOpen(true);
   };
 
-  const handleSaveAdd = (e) => {
+  const handleSaveAdd = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!validateForm(false)) return;
 
-    addEmployee(formData);
-    setIsAddModalOpen(false);
+    setIsSubmitting(true);
+    const res = await addEmployee(formData);
+    setIsSubmitting(false);
+
+    if (res && res.success) {
+      setIsAddModalOpen(false);
+    }
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!validateForm(true)) return;
 
-    updateEmployee(selectedEmployee.id, formData);
-    setIsEditModalOpen(false);
+    const payload = { ...formData };
+    if (!payload.password) {
+      delete payload.password;
+    }
+
+    setIsSubmitting(true);
+    const res = await updateEmployee(selectedEmployee.id, payload);
+    setIsSubmitting(false);
+
+    if (res && res.success) {
+      setIsEditModalOpen(false);
+    }
   };
 
   const copyToClipboard = (text, label) => {
@@ -157,21 +214,21 @@ export default function EmployeeManagement() {
   const empTotalRevenue = empOrders.reduce((sum, o) => sum + Number(o.orderAmount), 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs">
         <div>
-          <h2 className="text-2xl font-black text-[#102B5C] tracking-tight">
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">
             Sales Employee Management
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-0.5">
             Maintain employee records, territories, login credentials, and account activation status.
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-[#102B5C] to-[#2456D6] hover:from-[#0C224B] hover:to-blue-700 shadow-md shadow-blue-900/15 transition-all self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold text-xs text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-2xs transition-colors self-start sm:self-auto cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add New Employee</span>
@@ -179,31 +236,31 @@ export default function EmployeeManagement() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by name, ID, or territory..."
-            className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-[#2456D6] bg-slate-50/50"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white"
           />
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-1 text-xs text-slate-500">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-semibold">Status:</span>
+            <span className="font-medium">Status:</span>
           </div>
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-medium border border-slate-200">
             {['All', 'Active', 'Inactive'].map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1 rounded-lg transition-all ${
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
                   statusFilter === status
-                    ? 'bg-white text-[#102B5C] shadow-xs font-bold'
+                    ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -215,60 +272,60 @@ export default function EmployeeManagement() {
       </div>
 
       {/* Employees Data Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+            <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
               <tr>
-                <th className="py-3.5 px-5">Employee Info</th>
-                <th className="py-3.5 px-4">Employee ID</th>
-                <th className="py-3.5 px-4">Mobile Number</th>
-                <th className="py-3.5 px-4">Territory / Area</th>
-                <th className="py-3.5 px-4">Demo Credentials</th>
-                <th className="py-3.5 px-4 text-center">Account Status</th>
-                <th className="py-3.5 px-5 text-right">Actions</th>
+                <th className="py-3 px-4">Employee Info</th>
+                <th className="py-3 px-4">Employee ID</th>
+                <th className="py-3 px-4">Mobile Number</th>
+                <th className="py-3 px-4">Territory / Area</th>
+                <th className="py-3 px-4">Login Access</th>
+                <th className="py-3 px-4 text-center">Account Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-400">
+                  <td colSpan="7" className="py-10 text-center text-slate-400">
                     No employees matching the current filter.
                   </td>
                 </tr>
               ) : (
                 filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors">
                     {/* Employee info */}
-                    <td className="py-3.5 px-5">
-                      <div className="flex items-center gap-3">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
                         <img
                           src={emp.avatar}
                           alt={emp.name}
-                          className="w-9 h-9 rounded-xl object-cover ring-1 ring-slate-200"
+                          className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-200"
                         />
                         <div>
-                          <div className="font-bold text-slate-900 text-sm">{emp.name}</div>
+                          <div className="font-semibold text-slate-900 text-xs">{emp.name}</div>
                           <div className="text-[11px] text-slate-500">{emp.email}</div>
                         </div>
                       </div>
                     </td>
 
                     {/* ID */}
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-700">
-                      <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                    <td className="py-3 px-4 font-mono font-medium text-slate-700">
+                      <span className="bg-slate-100 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">
                         {emp.id}
                       </span>
                     </td>
 
                     {/* Mobile */}
-                    <td className="py-3.5 px-4 text-slate-700 font-medium">{emp.phone}</td>
+                    <td className="py-3 px-4 text-slate-700 font-medium">{emp.phone}</td>
 
                     {/* Territory */}
-                    <td className="py-3.5 px-4 text-slate-600 font-medium">{emp.territory}</td>
+                    <td className="py-3 px-4 text-slate-600 font-medium">{emp.territory}</td>
 
                     {/* Login credentials (safe representation) */}
-                    <td className="py-3.5 px-4">
+                    <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5 text-[11px]">
                         <Key className="w-3.5 h-3.5 text-blue-500" />
                         <span className="font-mono text-slate-500">ID: {emp.id}</span>
@@ -280,21 +337,21 @@ export default function EmployeeManagement() {
                           <Copy className="w-3 h-3" />
                         </button>
                       </div>
-                      <span className="text-[10px] text-slate-400">Default: Sales@123</span>
+                      <span className="text-[10px] text-slate-400">Password encrypted (bcrypt)</span>
                     </td>
 
                     {/* Status */}
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3 px-4 text-center">
                       <Badge status={emp.status} />
                     </td>
 
                     {/* Actions */}
-                    <td className="py-3.5 px-5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
                         {/* View Details */}
                         <button
                           onClick={() => handleOpenDrawer(emp)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#2456D6] hover:bg-blue-50 transition-colors"
+                          className="p-1.5 rounded-md text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                           title="View Employee Profile & Stats"
                         >
                           <Eye className="w-4 h-4" />
@@ -303,7 +360,7 @@ export default function EmployeeManagement() {
                         {/* Edit */}
                         <button
                           onClick={() => handleOpenEdit(emp)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                          className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                           title="Edit Employee"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -312,7 +369,7 @@ export default function EmployeeManagement() {
                         {/* Status Toggle */}
                         <button
                           onClick={() => toggleEmployeeStatus(emp.id)}
-                          className={`p-1.5 rounded-lg transition-colors ${
+                          className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                             emp.status === 'Active'
                               ? 'text-rose-500 hover:bg-rose-50 hover:text-rose-700'
                               : 'text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700'
@@ -411,12 +468,38 @@ export default function EmployeeManagement() {
             </div>
           </div>
 
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Initial Account Password *</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Lock className="w-3.5 h-3.5" />
+              </div>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="Minimum 8 characters"
+                autoComplete="new-password"
+                className="w-full pl-9 pr-10 py-2 rounded-xl border border-slate-200 focus:outline-hidden focus:border-[#2456D6]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            {formErrors.password && <p className="text-rose-600 text-[11px] mt-1">{formErrors.password}</p>}
+          </div>
+
           <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100 space-y-1">
             <p className="font-bold text-blue-900 text-[11px] flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#2456D6]" /> Auto-Generated Login Credentials
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2456D6]" /> Secure Credentials Policy
             </p>
             <p className="text-slate-600 text-[11px]">
-              Employee ID will be auto-generated (e.g. EMP109). Default demo password: <code>Sales@123</code>.
+              Employee ID will be auto-generated. Share the custom password directly with the representative. Passwords are encrypted immediately using bcrypt.
             </p>
           </div>
 
@@ -430,9 +513,10 @@ export default function EmployeeManagement() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl font-bold text-white bg-[#102B5C] hover:bg-blue-900 shadow-xs cursor-pointer"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl font-bold text-white bg-[#102B5C] hover:bg-blue-900 shadow-xs cursor-pointer disabled:opacity-60"
             >
-              Save Employee
+              {isSubmitting ? 'Saving...' : 'Save Employee'}
             </button>
           </div>
         </form>
@@ -504,6 +588,32 @@ export default function EmployeeManagement() {
             />
           </div>
 
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Reset Password (Optional)</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Lock className="w-3.5 h-3.5" />
+              </div>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="Leave blank to keep existing password"
+                autoComplete="new-password"
+                className="w-full pl-9 pr-10 py-2 rounded-xl border border-slate-200 focus:outline-hidden focus:border-[#2456D6]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            {formErrors.password && <p className="text-rose-600 text-[11px] mt-1">{formErrors.password}</p>}
+          </div>
+
           <div className="flex items-center justify-end gap-3 pt-3">
             <button
               type="button"
@@ -514,9 +624,10 @@ export default function EmployeeManagement() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl font-bold text-white bg-[#102B5C] hover:bg-blue-900 shadow-xs cursor-pointer"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl font-bold text-white bg-[#102B5C] hover:bg-blue-900 shadow-xs cursor-pointer disabled:opacity-60"
             >
-              Update Changes
+              {isSubmitting ? 'Updating...' : 'Update Changes'}
             </button>
           </div>
         </form>
