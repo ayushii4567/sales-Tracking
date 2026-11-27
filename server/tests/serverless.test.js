@@ -134,9 +134,13 @@ before(async () => {
         (u) => u.email === query.email && (!query._id?.$ne || u._id !== String(query._id.$ne))
       );
     } else if (query.employeeId) {
-      found = mockDbState.users.find((u) => u.employeeId === query.employeeId);
+      found = mockDbState.users.find(
+        (u) => u.employeeId === query.employeeId && (!query.role || u.role === query.role)
+      );
     } else if (query._id) {
-      found = mockDbState.users.find((u) => u._id === String(query._id));
+      found = mockDbState.users.find(
+        (u) => u._id === String(query._id) && (!query.role || u.role === query.role)
+      );
     }
     if (!found) return null;
     return {
@@ -342,6 +346,32 @@ test('Login, /api/auth/me, Admin/Employee RBAC, employee APIs, isolation, and vi
   assert.equal(createEmpRes.status, 201);
   assert.equal(createEmpRes.body.employee.id, 'EMP103');
   assert.equal(createEmpRes.body.employee.password, undefined);
+  assert.equal(createEmpRes.body.employee.avatar, '');
+
+  // Invalid email, invalid phone, duplicate email rejected cleanly with 400
+  const badEmailRes = await request('/api/employees', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: { name: 'Bad Email', email: 'not-an-email', phone: '+91 9827166554', password: 'ValidCustom!Password1' }
+  });
+  assert.equal(badEmailRes.status, 400);
+
+  const dupEmailRes = await request('/api/employees', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: { name: 'Dup Email', email: 'deepak@example.com', phone: '+91 9827166554', password: 'ValidCustom!Password1' }
+  });
+  assert.equal(dupEmailRes.status, 400);
+
+  // Clear avatar & update territory
+  const clearAvatarRes = await request('/api/employees/EMP103', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: { avatar: '', territory: 'Civil Lines' }
+  });
+  assert.equal(clearAvatarRes.status, 200);
+  assert.equal(clearAvatarRes.body.employee.avatar, '');
+  assert.equal(clearAvatarRes.body.employee.territory, 'Civil Lines');
 
   // 6. Visit Check-in & Repeated Check-in Rejection
   const checkInRes = await request('/api/visits/check-in', {
@@ -417,7 +447,93 @@ test('Login, /api/auth/me, Admin/Employee RBAC, employee APIs, isolation, and vi
   assert.equal(retryCheckoutRes.status, 200);
   assert.equal(retryCheckoutRes.body.visit.status, 'Completed');
 
-  // 9. Unknown API route returns JSON 404 (never HTML fallback)
+  // 9. Validation, Security & Negative Edge Cases
+  // Case-insensitive Employee ID login ('emp101')
+  const lowerLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { employeeId: 'emp101', password: 'TestSales!Pass#2026' }
+  });
+  assert.equal(lowerLogin.status, 200);
+
+  // Simulated GPS coordinates rejected in production mode
+  const simCheckIn = await request('/api/visits/check-in', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${emp1Token}` },
+    body: {
+      customerName: 'Simulated Shop',
+      personMet: 'Owner',
+      checkInLocation: { latitude: 21.25, longitude: 81.63, accuracy: 10, isSimulated: true }
+    }
+  });
+  assert.equal(simCheckIn.status, 400);
+
+  // Invalid / out-of-range coordinates rejected
+  const invalidCoordsCheckIn = await request('/api/visits/check-in', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${emp1Token}` },
+    body: {
+      customerName: 'Invalid Coords Shop',
+      personMet: 'Owner',
+      checkInLocation: { latitude: 95.5, longitude: 81.63, accuracy: 10, isSimulated: false }
+    }
+  });
+  assert.equal(invalidCoordsCheckIn.status, 400);
+
+  // Invalid visit ID format on check-out returns 404 cleanly (no 500 CastError)
+  const invalidVisitCheckout = await request('/api/visits/invalid-object-id/check-out', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${emp1Token}` },
+    body: { checkoutRemarks: 'Test' }
+  });
+  assert.equal(invalidVisitCheckout.status, 404);
+
+  // Blank checkoutRemarks does NOT duplicate check-in remarks
+  const emp2CheckIn = await request('/api/visits/check-in', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${emp2Token}` },
+    body: {
+      customerName: 'Bhilai Traders',
+      personMet: 'R. Verma',
+      remarks: 'Initial check-in note',
+      checkInLocation: { latitude: 21.2188, longitude: 81.3855, accuracy: 12, isSimulated: false }
+    }
+  });
+  assert.equal(emp2CheckIn.status, 201);
+  const emp2CheckoutBlank = await request(`/api/visits/${emp2CheckIn.body.visit.id}/check-out`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${emp2Token}` },
+    body: { checkOutLocation: null, checkoutRemarks: '' }
+  });
+  assert.equal(emp2CheckoutBlank.status, 200);
+  assert.equal(emp2CheckoutBlank.body.visit.checkoutRemarks, '');
+
+  // Inactive employee login & existing token revocation
+  const toggleRes = await request('/api/employees/EMP102/toggle-status', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(toggleRes.status, 200);
+  assert.equal(toggleRes.body.employee.status, 'Inactive');
+
+  const inactiveLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { employeeId: 'EMP102', password: 'TestSales!Pass#2026' }
+  });
+  assert.equal(inactiveLogin.status, 403);
+
+  const revokedSessionRes = await request('/api/visits', {
+    headers: { Authorization: `Bearer ${emp2Token}` }
+  });
+  assert.equal(revokedSessionRes.status, 403);
+
+  // Admin account cannot be modified/toggled via sales_rep employee endpoints
+  const protectAdminRes = await request(`/api/employees/${mockDbState.users[0]._id}/toggle-status`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(protectAdminRes.status, 404);
+
+  // Unknown API route returns JSON 404 (never HTML fallback)
   const notFound = await request('/api/nonexistent-endpoint', {
     headers: { Authorization: `Bearer ${adminToken}` }
   });

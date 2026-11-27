@@ -62,10 +62,17 @@ export async function getCurrentBrowserLocation() {
 }
 
 /**
- * Fallback sample location for testing/demo when device GPS is unavailable or permission denied.
- * Always explicitly marked with isSimulated: true.
+ * Development-only test location helper. Disabled in production builds.
  */
 export function getSimulatedDemoLocation() {
+  if (!import.meta.env.DEV) {
+    return {
+      success: false,
+      error: 'Simulated coordinates are disabled in production.',
+      code: 'DISABLED_IN_PROD'
+    };
+  }
+
   // Variations around Raipur coordinates (21.2514° N, 81.6296° E)
   const jitterLat = (Math.random() - 0.5) * 0.008;
   const jitterLng = (Math.random() - 0.5) * 0.008;

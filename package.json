@@ -33,7 +33,7 @@
     "puppeteer": "^25.19.0",
     "vite": "^8.3.0"
   },
-  "description": "Developed by **iNext Software Solutions Pvt. Ltd. (INS)**  \r *Thinking Beyond • \"Your Vision, Our Technology.\"*  \r **Quotation Reference**: `INS/260926/IQ034` | **Date**: `13-10-2026`  \r **Signatory**: Anshika Dubey, Business Head  \r **Address**: Civil Lines, Raipur, Chhattisgarh | **Contact**: +91 7880091996 | **Email**: info@inextsoftware.in",
+  "description": "INS Track — Enterprise Field Sales Visit Tracking & Geolocation Platform by iNext Software Solutions Pvt. Ltd., Raipur",
   "main": "vite.config.js",
   "repository": {
     "type": "git",

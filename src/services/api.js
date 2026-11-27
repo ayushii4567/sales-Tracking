@@ -2,6 +2,8 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api');
 
+const REQUEST_TIMEOUT_MS = 15000;
+
 const getAuthHeaders = (includeAuth = true) => {
   const token = includeAuth ? localStorage.getItem('token') : null;
   return {
@@ -15,14 +17,41 @@ async function requestJson(endpoint, { method = 'GET', body, auth = true } = {})
     throw new Error('Backend API URL is not configured (VITE_API_URL is missing).');
   }
 
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method,
-    headers: getAuthHeaders(auth),
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const data = await res.json().catch(() => ({}));
-  return { httpStatus: res.status, ...data };
+  try {
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method,
+      headers: getAuthHeaders(auth),
+      signal: controller.signal,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    // Auto-invalidate session if authenticated request fails due to expired/missing token or deactivated account
+    if (
+      auth &&
+      (res.status === 401 ||
+        (res.status === 403 &&
+          typeof data?.message === 'string' &&
+          data.message.toLowerCase().includes('deactivated')))
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('ins:auth-revoked', { detail: data?.message || 'Session expired.' })
+      );
+    }
+
+    return { httpStatus: res.status, ...data };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out. Please check your connection and try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export const api = {

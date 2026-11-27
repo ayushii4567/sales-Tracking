@@ -11,6 +11,7 @@ export default function AppLayout() {
   const { isAuthenticated, isSales, currentUser } = useAuth();
   const { getActiveVisitForEmployee } = useData();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -21,48 +22,57 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex antialiased">
-      {/* Sidebar Navigation */}
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Sidebar
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+      />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-60">
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
+          isSidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-64'
+        }`}
+      >
         <Navbar onToggleSidebar={() => setIsSidebarOpen(true)} />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto pb-24 lg:pb-8">
+        <main className="flex-1 p-4 sm:p-6 max-w-[1360px] w-full mx-auto pb-20 lg:pb-8">
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Bottom Quick-Action Bar for Sales Employee */}
+      {/* Mobile Bottom Navigation Bar for Field Sales Reps */}
       {isSales && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-6 py-2 flex items-center justify-around shadow-sm">
+        <nav
+          aria-label="Field Quick Navigation"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-4 h-14 flex items-center justify-around"
+        >
           <Link
             to="/employee/visit-action"
-            className={`flex flex-col items-center gap-1 text-[11px] font-medium py-1 px-3 rounded-lg transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 px-4 rounded-md transition-colors ${
               location.pathname === '/employee/visit-action'
-                ? 'text-blue-600 font-semibold'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'text-blue-700 font-semibold'
+                : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             <PlayCircle className="w-5 h-5" />
-            <span>{activeVisit ? 'Active Visit' : 'Start Visit'}</span>
+            <span>{activeVisit ? 'Active Visit' : 'Check In'}</span>
           </Link>
 
           <Link
             to="/employee/visits"
-            className={`flex flex-col items-center gap-1 text-[11px] font-medium py-1 px-3 rounded-lg transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 px-4 rounded-md transition-colors ${
               location.pathname === '/employee/visits'
-                ? 'text-blue-600 font-semibold'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'text-blue-700 font-semibold'
+                : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             <Clock className="w-5 h-5" />
-            <span>My History</span>
+            <span>Visit History</span>
           </Link>
-        </div>
+        </nav>
       )}
 
-      {/* Global Toast Notification System */}
       <ToastContainer />
     </div>
   );

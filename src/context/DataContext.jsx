@@ -7,14 +7,12 @@ const DataContext = createContext();
 export function DataProvider({ children }) {
   const { isAuthenticated, isAdmin, token } = useAuth();
 
-  // Strictly API-backed state (no dummy seed fallback in production)
+  // Strictly API-backed workspace state (zero local demo seed fallback)
   const [employees, setEmployees] = useState([]);
   const [visits, setVisits] = useState([]);
-  const [orders] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [dataError, setDataError] = useState(null);
   const [toasts, setToasts] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
 
   const showToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random().toString(36).substring(2, 5);
@@ -148,21 +146,17 @@ export function DataProvider({ children }) {
     }
   };
 
-  const endVisit = async (visitPayload) => {
-    const visitId = typeof visitPayload === 'object' ? visitPayload.visitId : visitPayload;
-    const checkOutLocation = typeof visitPayload === 'object' ? visitPayload.checkOutLocation : arguments[1];
-    const remarks = typeof visitPayload === 'object' ? visitPayload.finalRemarks : arguments[2];
-
+  const endVisit = async ({ visitId, checkOutLocation, finalRemarks }) => {
     try {
       const res = await api.checkOutVisit(visitId, {
         checkOutLocation,
-        checkoutRemarks: remarks
+        checkoutRemarks: finalRemarks
       });
       if (res && res.success && res.visit) {
         setVisits((prev) =>
           prev.map((v) => (v.id === visitId || v._id === visitId ? res.visit : v))
         );
-        showToast('Visit completed & check-out coordinates saved.', 'success');
+        showToast('Visit completed & check-out saved.', 'success');
         return { success: true, visit: res.visit };
       }
       const msg = res?.message || 'Unable to complete visit.';
@@ -182,12 +176,9 @@ export function DataProvider({ children }) {
   const value = {
     employees,
     visits,
-    orders,
     isLoadingData,
     dataError,
     toasts,
-    selectedDate,
-    setSelectedDate,
     showToast,
     removeToast,
     refreshData,

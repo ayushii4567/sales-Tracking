@@ -1,5 +1,9 @@
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[+\d\s()-]{7,18}$/;
 
 function formatEmployee(emp) {
   return {
@@ -14,6 +18,17 @@ function formatEmployee(emp) {
     status: emp.status,
     joinDate: emp.createdAt ? emp.createdAt.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
   };
+}
+
+function buildEmployeeLookup(idParam) {
+  if (!idParam || typeof idParam !== 'string') return null;
+  if (idParam.startsWith('EMP')) {
+    return { employeeId: idParam, role: 'sales_rep' };
+  }
+  if (mongoose.Types.ObjectId.isValid(idParam)) {
+    return { _id: idParam, role: 'sales_rep' };
+  }
+  return null;
 }
 
 async function generateNextEmployeeId() {
@@ -40,9 +55,9 @@ export const getEmployees = async (req, res) => {
       .sort({ createdAt: -1 });
 
     const formatted = employees.map(formatEmployee);
-    res.json({ success: true, count: formatted.length, employees: formatted });
+    return res.json({ success: true, count: formatted.length, employees: formatted });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -54,6 +69,19 @@ export const addEmployee = async (req, res) => {
 
     if (!name?.trim() || !email?.trim() || !phone?.trim()) {
       return res.status(400).json({ success: false, message: 'Name, email, and phone are required.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+
+    const trimmedPhone = phone.trim();
+    if (!PHONE_REGEX.test(trimmedPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mobile number must be 7 to 18 digits/characters.'
+      });
     }
 
     if (!password || typeof password !== 'string' || password.length < 8) {
@@ -70,7 +98,6 @@ export const addEmployee = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(400).json({ success: false, message: 'An employee with this email already exists.' });
@@ -83,21 +110,27 @@ export const addEmployee = async (req, res) => {
     const employee = await User.create({
       name: name.trim(),
       email: normalizedEmail,
-      phone: phone.trim(),
+      phone: trimmedPhone,
       territory: territory?.trim() || 'Assigned Territory',
       employeeId,
       password: hashedPassword,
       role: 'sales_rep',
-      avatar: avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
+      avatar: typeof avatar === 'string' ? avatar.trim() : '',
       status: 'Active'
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       employee: formatEmployee(employee)
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'An employee with this email or Employee ID already exists.'
+      });
+    }
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -106,22 +139,37 @@ export const addEmployee = async (req, res) => {
 export const updateEmployee = async (req, res) => {
   try {
     const { name, email, phone, territory, avatar, status, password } = req.body;
-    const query = req.params.id.startsWith('EMP')
-      ? { employeeId: req.params.id }
-      : { _id: req.params.id };
+    const query = buildEmployeeLookup(req.params.id);
+    if (!query) {
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
 
     const employee = await User.findOne(query);
     if (!employee) {
       return res.status(404).json({ success: false, message: 'Employee not found.' });
     }
 
-    if (email) {
-      const normalizedEmail = email.trim().toLowerCase();
+    if (email !== undefined) {
+      const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+      }
       const conflict = await User.findOne({ email: normalizedEmail, _id: { $ne: employee._id } });
       if (conflict) {
         return res.status(400).json({ success: false, message: 'Another account already uses this email.' });
       }
       employee.email = normalizedEmail;
+    }
+
+    if (phone !== undefined) {
+      const trimmedPhone = typeof phone === 'string' ? phone.trim() : '';
+      if (!trimmedPhone || !PHONE_REGEX.test(trimmedPhone)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mobile number must be 7 to 18 digits/characters.'
+        });
+      }
+      employee.phone = trimmedPhone;
     }
 
     if (password && password.length > 0) {
@@ -142,20 +190,37 @@ export const updateEmployee = async (req, res) => {
       });
     }
 
-    if (name?.trim()) employee.name = name.trim();
-    if (phone?.trim()) employee.phone = phone.trim();
-    if (territory?.trim()) employee.territory = territory.trim();
-    if (avatar) employee.avatar = avatar;
+    if (name !== undefined) {
+      const trimmedName = typeof name === 'string' ? name.trim() : '';
+      if (!trimmedName) {
+        return res.status(400).json({ success: false, message: 'Full name cannot be empty.' });
+      }
+      employee.name = trimmedName;
+    }
+    if (territory !== undefined) {
+      employee.territory = typeof territory === 'string' && territory.trim()
+        ? territory.trim()
+        : 'Assigned Territory';
+    }
+    if (avatar !== undefined) {
+      employee.avatar = typeof avatar === 'string' ? avatar.trim() : '';
+    }
     if (status === 'Active' || status === 'Inactive') employee.status = status;
 
     await employee.save();
 
-    res.json({
+    return res.json({
       success: true,
       employee: formatEmployee(employee)
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    if (error.name === 'CastError') {
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
+    if (error.code === 11000) {
+      return res.status(400).json({ success: false, message: 'Another account already uses this email.' });
+    }
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -163,9 +228,10 @@ export const updateEmployee = async (req, res) => {
 // @route   PUT /api/employees/:id/toggle-status
 export const toggleEmployeeStatus = async (req, res) => {
   try {
-    const query = req.params.id.startsWith('EMP')
-      ? { employeeId: req.params.id }
-      : { _id: req.params.id };
+    const query = buildEmployeeLookup(req.params.id);
+    if (!query) {
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
 
     const user = await User.findOne(query);
     if (!user) {
@@ -175,7 +241,7 @@ export const toggleEmployeeStatus = async (req, res) => {
     user.status = user.status === 'Active' ? 'Inactive' : 'Active';
     await user.save();
 
-    res.json({
+    return res.json({
       success: true,
       employee: {
         _id: user._id,
@@ -184,6 +250,9 @@ export const toggleEmployeeStatus = async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    if (error.name === 'CastError') {
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
+    return res.status(500).json({ success: false, message: error.message });
   }
 };

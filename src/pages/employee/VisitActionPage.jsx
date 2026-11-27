@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
-import { getCurrentBrowserLocation, getSimulatedDemoLocation } from '../../services/locationService';
-import { formatINR, formatCoordinates, getGoogleMapsUrl } from '../../utils/formatters';
+import { getCurrentBrowserLocation } from '../../services/locationService';
+import { formatCoordinates, getGoogleMapsUrl } from '../../utils/formatters';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import {
@@ -15,14 +15,10 @@ import {
   PlayCircle,
   StopCircle,
   ExternalLink,
-  ShoppingBag,
-  IndianRupee,
-  FileText,
-  User,
-  Building,
+  Building2,
   RefreshCw,
   Phone,
-  MessageSquare
+  ArrowRight
 } from 'lucide-react';
 
 export default function VisitActionPage() {
@@ -33,7 +29,7 @@ export default function VisitActionPage() {
   const currentEmpId = currentUser?.id;
   const activeVisit = currentEmpId ? getActiveVisitForEmployee(currentEmpId) : null;
 
-  // START VISIT FORM STATE
+  // Start Visit Form State
   const [formData, setFormData] = useState({
     customerName: '',
     personMet: '',
@@ -41,22 +37,24 @@ export default function VisitActionPage() {
     remarks: ''
   });
   const [formErrors, setFormErrors] = useState({});
+  const [isSubmittingStart, setIsSubmittingStart] = useState(false);
 
-  // GPS CAPTURE STATE FOR START VISIT
+  // Check-In GPS Capture State
   const [isCapturingGps, setIsCapturingGps] = useState(false);
   const [capturedLocation, setCapturedLocation] = useState(null);
   const [gpsError, setGpsError] = useState(null);
 
-  // END VISIT MODAL
+  // End Visit Modal State
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
   const [endRemarks, setEndRemarks] = useState('');
   const [isEndingGpsLoading, setIsEndingGpsLoading] = useState(false);
   const [endCapturedLocation, setEndCapturedLocation] = useState(null);
+  const [isSubmittingEnd, setIsSubmittingEnd] = useState(false);
 
-  // SUCCESS COMPLETION RECEIPT MODAL
+  // Completed Visit Receipt Modal
   const [completedSummary, setCompletedSummary] = useState(null);
 
-  // Live elapsed time timer for active visit
+  // Live Elapsed Timer (derived from server createdAt timestamp)
   const [elapsedString, setElapsedString] = useState('00:00:00');
 
   useEffect(() => {
@@ -86,21 +84,13 @@ export default function VisitActionPage() {
           `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
         );
       } catch {
-        setElapsedString('In Progress');
+        setElapsedString('00:00:00');
       }
     };
 
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
-
     return () => clearInterval(interval);
-  }, [activeVisit]);
-
-  // Request browser GPS on component mount if no active visit
-  useEffect(() => {
-    if (!activeVisit && !capturedLocation) {
-      handleRequestBrowserGps();
-    }
   }, [activeVisit]);
 
   const handleRequestBrowserGps = async () => {
@@ -112,25 +102,39 @@ export default function VisitActionPage() {
 
     if (result.success) {
       setCapturedLocation(result);
-      showToast('Browser GPS coordinates captured successfully!', 'success');
+      showToast('Check-in GPS coordinates captured.', 'success');
     } else {
       setGpsError(result.error);
     }
   };
 
-  const handleUseSimulatedLocation = () => {
-    if (!import.meta.env.DEV) return;
-    const demoLoc = getSimulatedDemoLocation();
-    setCapturedLocation(demoLoc);
-    setGpsError(null);
-    showToast('Loaded Development Test Coordinates', 'info');
-  };
+  useEffect(() => {
+    if (activeVisit) return undefined;
+    let cancelled = false;
+    getCurrentBrowserLocation().then((result) => {
+      if (cancelled) return;
+      if (result.success) {
+        setCapturedLocation(result);
+        setGpsError(null);
+      } else {
+        setGpsError(result.error);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVisit]);
 
   const handleStartVisitSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmittingStart) return;
+
     const errors = {};
-    if (!formData.customerName.trim()) errors.customerName = 'Customer / Shop name is required';
-    if (!formData.personMet.trim()) errors.personMet = 'Person met name is required';
+    if (!formData.customerName.trim()) errors.customerName = 'Customer or shop name is required.';
+    if (!formData.personMet.trim()) errors.personMet = 'Person met name is required.';
+    if (formData.contactNumber.trim() && !/^[+\d\s()-]{7,18}$/.test(formData.contactNumber.trim())) {
+      errors.contactNumber = 'Enter a valid 7 to 18 digit phone number.';
+    }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -138,10 +142,11 @@ export default function VisitActionPage() {
     }
 
     if (!capturedLocation) {
-      showToast('Please capture device GPS coordinates first.', 'warning');
+      showToast('Capture device GPS coordinates before starting a visit.', 'warning');
       return;
     }
 
+    setIsSubmittingStart(true);
     const res = await startVisit({
       employeeId: currentEmpId,
       employeeName: currentUser?.name,
@@ -151,6 +156,7 @@ export default function VisitActionPage() {
       remarks: formData.remarks,
       checkInLocation: capturedLocation
     });
+    setIsSubmittingStart(false);
 
     if (res && res.success) {
       setFormData({
@@ -159,22 +165,16 @@ export default function VisitActionPage() {
         contactNumber: '',
         remarks: ''
       });
+      setFormErrors({});
       setCapturedLocation(null);
       setGpsError(null);
     }
   };
 
-  // Open End Visit Modal & Attempt Check-out GPS
-  const handleOpenEndModal = async () => {
-    setIsEndModalOpen(true);
-    setEndRemarks('');
-    setEndCapturedLocation(null);
-
-    // Attempt genuine browser checkout GPS (never fabricate coordinates in production)
+  const handleFetchEndGps = async () => {
     setIsEndingGpsLoading(true);
     const result = await getCurrentBrowserLocation();
     setIsEndingGpsLoading(false);
-
     if (result.success) {
       setEndCapturedLocation(result);
     } else {
@@ -182,14 +182,24 @@ export default function VisitActionPage() {
     }
   };
 
+  const handleOpenEndModal = async () => {
+    setIsEndModalOpen(true);
+    setEndRemarks('');
+    setEndCapturedLocation(null);
+    await handleFetchEndGps();
+  };
+
   const handleConfirmEndVisit = async (e) => {
     e.preventDefault();
+    if (isSubmittingEnd || !activeVisit) return;
 
+    setIsSubmittingEnd(true);
     const res = await endVisit({
       visitId: activeVisit.id || activeVisit._id,
       checkOutLocation: endCapturedLocation,
       finalRemarks: endRemarks
     });
+    setIsSubmittingEnd(false);
 
     if (res && res.success) {
       setIsEndModalOpen(false);
@@ -197,435 +207,584 @@ export default function VisitActionPage() {
         customerName: activeVisit.customerName,
         personMet: activeVisit.personMet,
         startTime: activeVisit.startTime,
-        endTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+        endTime:
+          res.visit?.endTime ||
+          new Date().toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+          }),
+        durationMinutes: res.visit?.durationMinutes,
+        hasCheckoutGps: Boolean(endCapturedLocation)
       });
     }
   };
 
   return (
-    <div className="space-y-4 max-w-4xl mx-auto">
+    <div className="space-y-4 max-w-3xl mx-auto">
       {/* Header */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-lg px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div>
-          <div className="flex items-center gap-1.5 mb-1 text-slate-500">
-            <Compass className="w-3.5 h-3.5 text-blue-600" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-              Field Operations
-            </span>
-          </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            Field Visit Operations
+          <h2 className="text-lg font-semibold text-slate-900 tracking-tight">
+            {activeVisit ? 'Active Visit' : 'Visit Check-In'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Capture check-in GPS, meet customer, record feedback, and complete your visit.
+            {activeVisit
+              ? 'Customer meeting is currently timed. Capture check-out details before departing.'
+              : 'Capture your GPS position, enter customer contact details, and start the visit timer.'}
           </p>
         </div>
 
-        <div>
-          <Badge
-            status={activeVisit ? 'Visit Running' : 'Ready to Start'}
-            variant={activeVisit ? 'warning' : 'success'}
-          />
-        </div>
+        <Badge
+          status={activeVisit ? 'Visit Running' : 'Ready to Start'}
+          variant={activeVisit ? 'warning' : 'success'}
+        />
       </div>
 
-      {/* VIEW A: IF A VISIT IS CURRENTLY RUNNING */}
+      {/* VIEW A: ACTIVE VISIT TIMER & CHECK-OUT */}
       {activeVisit ? (
-        <div className="space-y-4">
-          {/* Active Running Card */}
-          <div className="bg-white rounded-xl border border-amber-300 p-5 sm:p-6 shadow-2xs relative">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                    Active Field Visit In Progress
-                  </span>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">ID: {activeVisit.id}</p>
-                </div>
+        <div className="bg-white border border-slate-200 border-l-4 border-l-amber-500 rounded-lg shadow-xs overflow-hidden">
+          {/* Status & Elapsed Timer Header */}
+          <div className="px-4 py-4 sm:px-5 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge status="In Progress" variant="warning" />
+                <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                  {activeVisit.id}
+                </span>
               </div>
-
-              {/* Running Digital Stop Watch */}
-              <div className="bg-slate-900 text-amber-400 px-3.5 py-1.5 rounded-lg font-mono font-bold text-lg tracking-wider flex items-center gap-2 self-start sm:self-auto shadow-2xs">
-                <Clock className="w-4 h-4 text-amber-400" />
-                <span>{elapsedString}</span>
-              </div>
+              <h3 className="text-base font-semibold text-slate-900 mt-1.5">
+                {activeVisit.customerName}
+              </h3>
             </div>
 
-            {/* Visit Details Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 py-4">
-              <div className="space-y-3">
-                <div>
-                  <label className="text-[10px] uppercase font-semibold text-slate-400">Customer / Shop Name</label>
-                  <h3 className="text-base font-bold text-slate-900 mt-0.5">{activeVisit.customerName}</h3>
-                </div>
-
-                <div>
-                  <label className="text-[10px] uppercase font-semibold text-slate-400">Person Met & Contact</label>
-                  <p className="text-xs font-semibold text-slate-800 mt-0.5">{activeVisit.personMet}</p>
-                  {activeVisit.contactNumber && (
-                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                      <Phone className="w-3 h-3 text-slate-400" /> {activeVisit.contactNumber}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="text-[10px] uppercase font-semibold text-slate-400">Purpose / Initial Remarks</label>
-                  <p className="text-xs text-slate-700 mt-0.5 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-                    {activeVisit.remarks || 'Routine visit'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="text-[10px] uppercase font-semibold text-slate-400">Start Time Logged</label>
-                  <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-blue-600" /> {activeVisit.date} at {activeVisit.startTime}
-                  </p>
-                </div>
-
-                {/* Check-in GPS info */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] uppercase font-semibold text-slate-400">Check-In GPS Coordinates</label>
-                    <Badge
-                      status={activeVisit.checkInLocation?.isSimulated ? 'Test GPS' : 'Browser GPS'}
-                      variant={activeVisit.checkInLocation?.isSimulated ? 'demo' : 'gps'}
-                    />
-                  </div>
-
-                  {activeVisit.checkInLocation ? (
-                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-                      <p className="font-mono text-xs font-medium text-slate-800">
-                        {activeVisit.checkInLocation.latitude.toFixed(6)}, {activeVisit.checkInLocation.longitude.toFixed(6)}
-                      </p>
-                      <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span>Accuracy: ±{activeVisit.checkInLocation.accuracy}m</span>
-                        <a
-                          href={getGoogleMapsUrl(activeVisit.checkInLocation.latitude, activeVisit.checkInLocation.longitude)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium text-blue-600 hover:underline flex items-center gap-1"
-                        >
-                          View on Google Maps <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400">Location not captured.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* End Visit CTA Button */}
-            <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                Ready to leave? Click below to capture check-out GPS and record final notes.
-              </p>
-              <button
-                type="button"
-                onClick={handleOpenEndModal}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-lg font-semibold text-xs text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 shadow-2xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <StopCircle className="w-4 h-4" />
-                <span>Complete & End Visit</span>
-              </button>
+            <div className="bg-[#0B1324] text-white px-4 py-2 rounded-md border border-slate-800 flex items-center justify-between sm:justify-start gap-2.5 self-stretch sm:self-auto">
+              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-medium flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                Elapsed
+              </span>
+              <span className="font-mono font-semibold text-lg tracking-wider text-amber-400 tabular-nums">
+                {elapsedString}
+              </span>
             </div>
           </div>
-        </div>
-      ) : (
-        /* VIEW B: START VISIT WORKFLOW */
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-5 sm:p-6 space-y-5">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <PlayCircle className="w-4 h-4 text-blue-600" />
-              Start New Client Visit
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Workflow: Automatic GPS check-in → Enter customer details → Start.
-            </p>
-          </div>
 
-          {/* STEP 1: GPS ACQUISITION CARD */}
-          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h4 className="font-semibold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-blue-600" />
-                  Step 1: Check-in Location Capture (GPS)
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Captures device latitude, longitude, and accuracy on check-in.
+          {/* Visit Metadata */}
+          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-3">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+                <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                  Contact Person
+                </p>
+                <p className="text-sm font-medium text-slate-900 mt-1">{activeVisit.personMet}</p>
+                {activeVisit.contactNumber && (
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1 font-mono tabular-nums">
+                    <Phone className="w-3 h-3 text-slate-400" />
+                    {activeVisit.contactNumber}
+                  </p>
+                )}
+              </div>
+
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+                <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                  Check-In Notes
+                </p>
+                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                  {activeVisit.remarks || 'No initial remarks recorded.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+                <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                  Check-In Timestamp
+                </p>
+                <p className="text-sm font-semibold text-slate-900 mt-1 tabular-nums flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                  {activeVisit.date} at {activeVisit.startTime}
                 </p>
               </div>
 
-              {capturedLocation && (
-                <Badge
-                  status={capturedLocation.isSimulated ? 'Test Location' : 'Genuine Browser GPS'}
-                  variant={capturedLocation.isSimulated ? 'demo' : 'gps'}
-                />
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                    Check-In GPS
+                  </p>
+                  {activeVisit.checkInLocation && (
+                    <Badge
+                      status={
+                        activeVisit.checkInLocation.isSimulated ? 'Dev Test GPS' : 'Browser GPS'
+                      }
+                      variant={activeVisit.checkInLocation.isSimulated ? 'demo' : 'gps'}
+                    />
+                  )}
+                </div>
+
+                {activeVisit.checkInLocation ? (
+                  <>
+                    <p className="font-mono text-xs font-medium text-slate-800 tabular-nums">
+                      {activeVisit.checkInLocation.latitude.toFixed(6)},{' '}
+                      {activeVisit.checkInLocation.longitude.toFixed(6)}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="tabular-nums">
+                        Accuracy: &plusmn;{activeVisit.checkInLocation.accuracy}m
+                      </span>
+                      <a
+                        href={getGoogleMapsUrl(
+                          activeVisit.checkInLocation.latitude,
+                          activeVisit.checkInLocation.longitude
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-[#1D4ED8] hover:underline flex items-center gap-1"
+                      >
+                        Open Map <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-400">Check-in location unavailable.</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* End Visit CTA Bar */}
+          <div className="px-4 py-3.5 sm:px-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-slate-600">
+              Leaving this customer site? Complete check-out to stop the timer and save summary notes.
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenEndModal}
+              className="w-full sm:w-auto h-10 px-5 rounded-md font-semibold text-xs text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            >
+              <StopCircle className="w-4 h-4" />
+              <span>Complete &amp; Check Out</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* VIEW B: START NEW VISIT FORM */
+        <div className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
+          <div className="px-4 py-3.5 sm:px-5 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">New Field Visit Check-In</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Step 1: Verify GPS location &rarr; Step 2: Enter client details
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-5">
+            {/* Step 1: GPS Acquisition */}
+            <div className="p-4 rounded-md border border-slate-200 bg-slate-50/70 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    Step 1: Device GPS Coordinates
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Records verified arrival coordinates and precision radius.
+                  </p>
+                </div>
+
+                {capturedLocation && (
+                  <Badge
+                    status={capturedLocation.isSimulated ? 'Dev Test GPS' : 'Browser GPS'}
+                    variant={capturedLocation.isSimulated ? 'demo' : 'gps'}
+                  />
+                )}
+              </div>
+
+              {isCapturingGps || (!capturedLocation && !gpsError) ? (
+                <div className="p-3 rounded-md bg-blue-50 border border-blue-200 flex items-center gap-2.5 text-xs text-blue-900">
+                  <RefreshCw className="w-4 h-4 text-[#1D4ED8] animate-spin shrink-0" />
+                  <span>Requesting device location permission and reading GPS fix...</span>
+                </div>
+              ) : capturedLocation ? (
+                <div className="p-3 rounded-md bg-white border border-emerald-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      Coordinates Locked
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRequestBrowserGps}
+                      className="text-xs text-[#1D4ED8] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Refresh GPS
+                    </button>
+                  </div>
+                  <div className="font-mono text-xs text-slate-800 font-medium bg-slate-50 px-2.5 py-2 rounded border border-slate-200/80 tabular-nums">
+                    {formatCoordinates(capturedLocation.latitude, capturedLocation.longitude)}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="tabular-nums">Accuracy: &plusmn;{capturedLocation.accuracy}m</span>
+                    <a
+                      href={getGoogleMapsUrl(
+                        capturedLocation.latitude,
+                        capturedLocation.longitude
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-[#1D4ED8] hover:underline inline-flex items-center gap-1"
+                    >
+                      Preview Map <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                  {capturedLocation.accuracy > 150 && (
+                    <div className="px-2.5 py-2 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <span>
+                        Coarse location fix (&plusmn;{capturedLocation.accuracy}m). If outdoors, step into clear sky and tap Refresh GPS for tighter precision.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3 rounded-md bg-amber-50 border border-amber-200 space-y-3">
+                  <div className="flex items-start gap-2 text-xs text-amber-900">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Location Access Required</p>
+                      <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                        {gpsError ||
+                          'Allow location access in your browser settings or verify device GPS signal.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRequestBrowserGps}
+                      className="h-9 px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Compass className="w-3.5 h-3.5" />
+                      Retry Location
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* GPS Status Box */}
-            {isCapturingGps ? (
-              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center gap-2.5 text-xs text-blue-900">
-                <RefreshCw className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" />
-                <span>Requesting browser geolocation permission and acquiring current GPS satellite fix...</span>
-              </div>
-            ) : capturedLocation ? (
-              <div className="p-3 rounded-lg bg-white border border-emerald-200 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    GPS Coordinates Locked:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRequestBrowserGps}
-                    className="text-[11px] text-blue-600 hover:underline font-medium flex items-center gap-1 cursor-pointer"
+            {/* Step 2: Customer Details Form */}
+            <form onSubmit={handleStartVisitSubmit} className="space-y-4">
+              <h4 className="font-semibold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                Step 2: Customer Information
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label
+                    htmlFor="visit-customer"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    <RefreshCw className="w-3 h-3" /> Re-check
-                  </button>
-                </div>
-                <div className="font-mono text-xs text-slate-800 font-medium bg-slate-50 p-2 rounded-md border border-slate-100">
-                  {formatCoordinates(capturedLocation.latitude, capturedLocation.longitude)}
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Accuracy: ±{capturedLocation.accuracy}m</span>
-                  <a
-                    href={getGoogleMapsUrl(capturedLocation.latitude, capturedLocation.longitude)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-blue-600 hover:underline flex items-center gap-1"
-                  >
-                    Preview in Google Maps <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-2.5">
-                <div className="flex items-start gap-2 text-xs text-amber-900">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold">GPS Permission Needed or Unavailable</p>
-                    <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                      {gpsError || 'Browser location permission was not granted or device GPS is unavailable.'}
-                    </p>
-                  </div>
+                    Customer / Organization Name <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="visit-customer"
+                    type="text"
+                    value={formData.customerName}
+                    onChange={(e) => {
+                      setFormData({ ...formData, customerName: e.target.value });
+                      if (formErrors.customerName) setFormErrors({ ...formErrors, customerName: '' });
+                    }}
+                    placeholder="e.g. Shree Balaji Hardware"
+                    className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
+                  />
+                  {formErrors.customerName && (
+                    <p className="text-rose-600 text-[11px] mt-1">{formErrors.customerName}</p>
+                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleRequestBrowserGps}
-                    className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                <div>
+                  <label
+                    htmlFor="visit-person"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    <Compass className="w-3.5 h-3.5" /> Try Browser GPS Again
-                  </button>
-                  {import.meta.env.DEV && (
-                    <button
-                      type="button"
-                      onClick={handleUseSimulatedLocation}
-                      className="px-2.5 py-1 rounded-md bg-white border border-amber-300 hover:bg-amber-100/60 text-amber-900 font-medium text-xs shadow-2xs cursor-pointer"
-                    >
-                      Use Dev Test Coordinates
-                    </button>
+                    Person Met <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="visit-person"
+                    type="text"
+                    value={formData.personMet}
+                    onChange={(e) => {
+                      setFormData({ ...formData, personMet: e.target.value });
+                      if (formErrors.personMet) setFormErrors({ ...formErrors, personMet: '' });
+                    }}
+                    placeholder="e.g. Rajesh Agarwal"
+                    className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
+                  />
+                  {formErrors.personMet && (
+                    <p className="text-rose-600 text-[11px] mt-1">{formErrors.personMet}</p>
                   )}
                 </div>
               </div>
-            )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label
+                    htmlFor="visit-phone"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
+                  >
+                    Contact Phone (Optional)
+                  </label>
+                  <input
+                    id="visit-phone"
+                    type="tel"
+                    value={formData.contactNumber}
+                    onChange={(e) => {
+                      setFormData({ ...formData, contactNumber: e.target.value });
+                      if (formErrors.contactNumber) {
+                        setFormErrors({ ...formErrors, contactNumber: '' });
+                      }
+                    }}
+                    placeholder="e.g. +91 98271 XXXXX"
+                    className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
+                  />
+                  {formErrors.contactNumber && (
+                    <p className="text-rose-600 text-[11px] mt-1">{formErrors.contactNumber}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="visit-remarks"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
+                  >
+                    Visit Purpose / Notes (Optional)
+                  </label>
+                  <input
+                    id="visit-remarks"
+                    type="text"
+                    value={formData.remarks}
+                    onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
+                    placeholder="e.g. Product demo, requirement discussion"
+                    className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-[11px] text-slate-500">
+                  {capturedLocation
+                    ? 'GPS locked. Ready to start server-timed visit.'
+                    : 'Capture GPS location above to enable check-in.'}
+                </p>
+                <button
+                  type="submit"
+                  disabled={!capturedLocation || isSubmittingStart}
+                  className="w-full sm:w-auto h-10 px-5 rounded-md font-semibold text-xs sm:text-[13px] text-white bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-blue-900 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSubmittingStart ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Checking In...</span>
+                    </>
+                  ) : (
+                    <>
+                      <PlayCircle className="w-4 h-4" />
+                      <span>Start Visit Check-In</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
-
-          {/* STEP 2: CUSTOMER / SHOP DETAILS FORM */}
-          <form onSubmit={handleStartVisitSubmit} className="space-y-4 text-xs">
-            <h4 className="font-semibold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-blue-600" />
-              Step 2: Customer / Shop Interaction Details
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Customer / Shop Name *</label>
-                <input
-                  type="text"
-                  value={formData.customerName}
-                  onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
-                  placeholder="e.g. Shree Balaji Hardware & Electricals"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white"
-                />
-                {formErrors.customerName && (
-                  <p className="text-rose-600 text-[11px] mt-1">{formErrors.customerName}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Person Met / Owner Name *</label>
-                <input
-                  type="text"
-                  value={formData.personMet}
-                  onChange={(e) => setFormData({ ...formData, personMet: e.target.value })}
-                  placeholder="e.g. Mr. Rajesh Agarwal (Proprietor)"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white"
-                />
-                {formErrors.personMet && (
-                  <p className="text-rose-600 text-[11px] mt-1">{formErrors.personMet}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Contact Phone (Optional)</label>
-                <input
-                  type="tel"
-                  value={formData.contactNumber}
-                  onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })}
-                  placeholder="+91 98271 XXXXX"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Visit Purpose / Initial Remarks</label>
-                <input
-                  type="text"
-                  value={formData.remarks}
-                  onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
-                  placeholder="e.g. New catalog presentation, Diwali stock booking..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={!capturedLocation}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-lg font-semibold text-xs text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-2xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                <PlayCircle className="w-4 h-4" />
-                <span>Start Visit (Log Check-In GPS)</span>
-              </button>
-            </div>
-          </form>
         </div>
       )}
 
-      {/* END VISIT MODAL WORKFLOW */}
-      <Modal isOpen={isEndModalOpen} onClose={() => setIsEndModalOpen(false)} title="Complete & End Field Visit" maxWidth="max-w-lg">
+      {/* END VISIT CONFIRMATION MODAL */}
+      <Modal
+        isOpen={isEndModalOpen}
+        onClose={() => !isSubmittingEnd && setIsEndModalOpen(false)}
+        title="Complete Field Visit"
+        subtitle={activeVisit?.customerName}
+        maxWidth="max-w-lg"
+      >
         <form onSubmit={handleConfirmEndVisit} className="space-y-4 text-xs">
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-            <h4 className="font-semibold text-slate-900 text-xs">{activeVisit?.customerName}</h4>
-            <p className="text-slate-500 text-xs mt-0.5">Person Met: {activeVisit?.personMet}</p>
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-semibold text-slate-900">{activeVisit?.customerName}</p>
+              <p className="text-slate-500 mt-0.5">Contact: {activeVisit?.personMet}</p>
+            </div>
+            <div className="text-right font-mono tabular-nums">
+              <p className="text-[10px] uppercase text-slate-400">Elapsed</p>
+              <p className="font-semibold text-slate-800">{elapsedString}</p>
+            </div>
           </div>
 
-          {/* Checkout GPS */}
-          <div className="p-3 rounded-lg border border-slate-200 bg-white space-y-1.5">
-            <div className="flex items-center justify-between">
+          {/* Check-Out GPS */}
+          <div className="p-3 rounded-md border border-slate-200 bg-white space-y-2">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-emerald-600" />
                 Check-Out GPS Verification
               </span>
-              {endCapturedLocation && (
+              {endCapturedLocation ? (
                 <Badge
-                  status={endCapturedLocation.isSimulated ? 'Test GPS' : 'Browser GPS'}
+                  status={endCapturedLocation.isSimulated ? 'Dev Test GPS' : 'Browser GPS'}
                   variant={endCapturedLocation.isSimulated ? 'demo' : 'gps'}
                 />
+              ) : (
+                !isEndingGpsLoading && (
+                  <button
+                    type="button"
+                    onClick={handleFetchEndGps}
+                    className="text-[11px] font-medium text-[#1D4ED8] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Retry GPS
+                  </button>
+                )
               )}
             </div>
 
             {isEndingGpsLoading ? (
-              <p className="text-slate-500 italic">Acquiring checkout GPS position...</p>
+              <p className="text-slate-500 flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#1D4ED8]" />
+                Reading check-out device location...
+              </p>
             ) : endCapturedLocation ? (
-              <div className="font-mono text-xs text-slate-700 bg-slate-50 p-2 rounded-md border border-slate-100">
+              <div className="font-mono text-xs text-slate-800 bg-slate-50 px-2.5 py-2 rounded border border-slate-200/80 tabular-nums">
                 {endCapturedLocation.latitude.toFixed(6)}, {endCapturedLocation.longitude.toFixed(6)}
+                {endCapturedLocation.accuracy ? ` (±${endCapturedLocation.accuracy}m)` : ''}
               </div>
             ) : (
-              <p className="text-amber-700 text-[11px]">
-                Device GPS was unavailable at check-out. Visit completion will be recorded with missing check-out coordinates.
+              <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-2 text-[11px]">
+                Check-out GPS unavailable. Visit completion will be saved without check-out coordinates.
               </p>
             )}
           </div>
 
-          {/* Final Feedback / Remarks */}
+          {/* Check-Out Remarks */}
           <div>
-            <label className="block font-medium text-slate-700 mb-1">
-              Final Visit Feedback & Remarks *
+            <label
+              htmlFor="checkout-remarks"
+              className="block font-medium text-slate-700 mb-1.5"
+            >
+              Visit Summary &amp; Outcomes
             </label>
             <textarea
+              id="checkout-remarks"
               rows={3}
               value={endRemarks}
               onChange={(e) => setEndRemarks(e.target.value)}
-              placeholder="e.g. Client meeting completed. Discussed requirements and followed up on deliverables."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white text-xs"
+              placeholder="Summarize meeting outcome, next action items, or customer feedback..."
+              className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm sm:text-xs bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
+              disabled={isSubmittingEnd}
               onClick={() => setIsEndModalOpen(false)}
-              className="px-3.5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium text-xs cursor-pointer"
+              className="h-9 px-3.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium text-xs cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-2xs transition-colors cursor-pointer"
+              disabled={isSubmittingEnd}
+              className="h-9 px-4 rounded-md font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
-              Confirm & Save Completed Visit
+              {isSubmittingEnd ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Completing...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Confirm &amp; Complete Visit</span>
+                </>
+              )}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* SUCCESS SUMMARY RECEIPT MODAL */}
+      {/* COMPLETED VISIT SUMMARY MODAL */}
       <Modal
         isOpen={!!completedSummary}
         onClose={() => setCompletedSummary(null)}
-        title="Visit Completed Successfully!"
+        title="Visit Completed"
+        subtitle="Record saved to audit trail"
         maxWidth="max-w-md"
       >
         {completedSummary && (
-          <div className="space-y-4 text-xs text-center">
-            <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-
-            <div>
-              <h3 className="text-lg font-black text-slate-900">{completedSummary.customerName}</h3>
-              <p className="text-slate-500 mt-0.5">Person Met: {completedSummary.personMet}</p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-left">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Check-In Time:</span>
-                <span className="font-bold text-slate-800">{completedSummary.startTime}</span>
+          <div className="space-y-4 text-xs">
+            <div className="flex items-center gap-3 p-3.5 rounded-md bg-emerald-50 border border-emerald-200">
+              <div className="w-9 h-9 rounded-md bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Check-Out Time:</span>
-                <span className="font-bold text-slate-800">{completedSummary.endTime}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Status:</span>
-                <span className="font-bold text-emerald-700">Completed & Verified (GPS Logged)</span>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {completedSummary.customerName}
+                </h3>
+                <p className="text-slate-600 mt-0.5">Contact: {completedSummary.personMet}</p>
               </div>
             </div>
 
-            <button
-              onClick={() => {
-                setCompletedSummary(null);
-                navigate('/employee/visits');
-              }}
-              className="w-full py-3 rounded-xl font-bold text-white bg-[#102B5C] hover:bg-blue-900 shadow-md cursor-pointer"
-            >
-              View My Visits History
-            </button>
+            <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Check-In Time</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {completedSummary.startTime}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Check-Out Time</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {completedSummary.endTime}
+                </span>
+              </div>
+              {completedSummary.durationMinutes !== undefined &&
+                completedSummary.durationMinutes !== null && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Recorded Duration</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {completedSummary.durationMinutes} min
+                    </span>
+                  </div>
+                )}
+              <div className="flex justify-between pt-1.5 border-t border-slate-200">
+                <span className="text-slate-500">GPS Capture</span>
+                <span className="font-medium text-emerald-700">
+                  {completedSummary.hasCheckoutGps
+                    ? 'Check-In & Check-Out Logged'
+                    : 'Check-In GPS Logged'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCompletedSummary(null)}
+                className="w-full sm:w-1/2 h-9 px-3 rounded-md border border-slate-300 bg-white hover:bg-slate-50 font-medium text-slate-700 cursor-pointer"
+              >
+                New Check-In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCompletedSummary(null);
+                  navigate('/employee/visits');
+                }}
+                className="w-full sm:w-1/2 h-9 px-3 rounded-md font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Visit History</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </Modal>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import {
   Lock,
@@ -9,7 +8,9 @@ import {
   EyeOff,
   ArrowRight,
   ShieldCheck,
-  CheckCircle
+  CheckCircle2,
+  AlertCircle,
+  X
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -27,11 +28,11 @@ export default function LoginPage() {
     setErrorMessage('');
 
     if (!identifier.trim()) {
-      setErrorMessage('Please enter your Employee ID or registered email.');
+      setErrorMessage('Please enter your email address.');
       return;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setErrorMessage('Please enter your account password.');
       return;
     }
 
@@ -47,187 +48,211 @@ export default function LoginPage() {
           navigate('/employee/visit-action', { replace: true });
         }
       } else {
-        setErrorMessage(res?.error || 'Authentication failed.');
+        setErrorMessage(res?.error || 'Authentication failed. Please check your credentials.');
       }
     } catch {
       setIsLoading(false);
-      setErrorMessage('Connection error. Could not reach authentication server.');
+      setErrorMessage('Unable to reach authentication service. Please verify your connection.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 sm:p-6 lg:p-8 relative">
-      <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative z-10">
-        {/* Left Side: Enterprise Product Info */}
-        <div className="lg:col-span-5 bg-slate-950 p-8 sm:p-10 text-white flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-[920px] bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        {/* Compact Brand Bar (Mobile / Tablet) */}
+        <div className="lg:hidden bg-[#0B1324] px-5 py-4 flex items-center justify-between border-b border-slate-800 text-white">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-md bg-[#1D4ED8] flex items-center justify-center font-bold text-xs tracking-wider text-white">
+              INS
+            </div>
+            <div>
+              <p className="text-sm font-semibold tracking-tight leading-tight">INS Track</p>
+              <p className="text-[11px] text-slate-400 leading-tight">iNext Software Solutions</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800/90 text-slate-200 border border-slate-700">
+            <ShieldCheck className="w-3 h-3 text-blue-400" />
+            Portal
+          </span>
+        </div>
+
+        {/* Left Side: Enterprise Product Panel (Desktop) */}
+        <div className="hidden lg:flex lg:col-span-5 bg-[#0B1324] p-8 text-white flex-col justify-between border-r border-slate-800">
           <div>
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-base text-white tracking-wider shadow-sm">
-                FT
+              <div className="w-9 h-9 rounded-md bg-[#1D4ED8] flex items-center justify-center font-bold text-xs text-white tracking-wider">
+                INS
               </div>
               <div>
-                <h1 className="font-bold text-sm tracking-tight text-white leading-tight">
-                  FieldTrack Pro
+                <h1 className="font-semibold text-sm tracking-tight text-white leading-tight">
+                  INS Track
                 </h1>
-                <p className="text-[11px] text-slate-400">
-                  Enterprise Sales Operations
+                <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                  iNext Software Solutions Pvt. Ltd.
                 </p>
               </div>
             </div>
 
             <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-blue-300 border border-slate-700">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-medium bg-slate-800/80 text-slate-200 border border-slate-700/80">
                 <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-                Enterprise Field Tracking
+                Enterprise Field Operations
               </span>
 
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
-                Sales Visit Tracking & Geolocation System
+              <h2 className="text-[22px] font-semibold text-white tracking-tight leading-snug">
+                Sales Visit Tracking & Geolocation Platform
               </h2>
 
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Streamline field sales team monitoring, check-in GPS verification, meeting duration tracking, and customer visit audits.
+              <p className="text-[13px] text-slate-400 leading-relaxed">
+                Manage field sales deployments, verify customer check-in coordinates, and audit server-timed visit records in one workspace.
               </p>
             </div>
 
-            <div className="mt-8 space-y-2.5">
-              <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Verified check-in / check-out GPS capture</span>
+            <div className="mt-8 space-y-3">
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Verified check-in &amp; check-out GPS coordinate capture</span>
               </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Role-isolated Admin & Sales Rep workspaces</span>
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Role-isolated Admin &amp; Field Sales Rep workspaces</span>
               </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Server-derived visit timestamps & durations</span>
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Server-derived visit timestamps &amp; duration logging</span>
               </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Google Maps audit inspection links</span>
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Direct Google Maps audit inspection links</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-            <div>
-              <p className="font-mono text-[11px] text-slate-300">FieldTrack Pro v1.0</p>
-              <p className="text-[10px] text-slate-500">HTTPS & JWT Secured Access</p>
-            </div>
+          <div className="pt-5 border-t border-slate-800/90 flex items-center justify-between text-[11px] text-slate-400">
+            <span className="font-mono text-slate-300">Raipur, Chhattisgarh</span>
+            <span>JWT &amp; TLS Secured</span>
           </div>
         </div>
 
-        {/* Right Side: Clean Production Login Form */}
-        <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center bg-white">
-          <div>
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="text-xl font-bold text-slate-900 tracking-tight">
-                  Sign In to Your Account
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Access your authorized field sales management workspace
-                </p>
+        {/* Right Side: Sign-In Form */}
+        <div className="lg:col-span-7 p-6 sm:p-9 lg:p-10 flex flex-col justify-center bg-white">
+          <div className="flex items-start justify-between gap-3 mb-6 pb-4 border-b border-slate-200/80">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900 tracking-tight">
+                Sign in to your account
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Enter your email address to continue.
+              </p>
+            </div>
+            <span className="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+              Authorized Access
+            </span>
+          </div>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-4 px-3.5 py-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start justify-between gap-2"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
               </div>
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                Secure Portal
-              </span>
+              <button
+                type="button"
+                onClick={() => setErrorMessage('')}
+                className="text-rose-400 hover:text-rose-700 p-0.5 rounded cursor-pointer shrink-0"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="login-identifier"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Email Address
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-identifier"
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="name@inextsoftware.com"
+                  autoComplete="username"
+                  className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15 transition-colors"
+                />
+              </div>
             </div>
 
-            {errorMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between"
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                <span>{errorMessage}</span>
+                Password
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  className="w-full h-10 pl-9 pr-10 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15 transition-colors"
+                />
                 <button
                   type="button"
-                  onClick={() => setErrorMessage('')}
-                  className="text-rose-400 hover:text-rose-700 font-bold ml-2 cursor-pointer"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  ✕
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
-              </motion.div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Employee ID or Email Address
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="text"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Enter your Employee ID or email"
-                    autoComplete="username"
-                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white text-slate-900 transition-colors"
-                  />
-                </div>
               </div>
+            </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Password
-                  </label>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    className="w-full pl-9 pr-10 py-2 rounded-lg border border-slate-300 text-sm focus:outline-hidden focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white text-slate-900 transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full h-10 px-4 rounded-md font-semibold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-blue-900 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed mt-1 cursor-pointer"
+            >
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <>
+                  <span>Sign In</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
 
-              <div className="flex items-center justify-between pt-0.5 text-[11px] text-slate-400">
-                <span>Role-based access control</span>
-                <span>JWT Authenticated</span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-2.5 px-4 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2 cursor-pointer"
-              >
-                {isLoading ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <p className="mt-6 text-[11px] text-slate-400 text-center">
-              Contact your system administrator if you need access credentials or account reactivation.
-            </p>
-          </div>
+          <p className="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-500 text-center">
+            Need account credentials or reactivation? Contact your system administrator.
+          </p>
         </div>
       </div>
+
+      <p className="mt-4 text-[11px] text-slate-400 text-center">
+        iNext Software Solutions Pvt. Ltd., Raipur &bull; INS Track Field Operations
+      </p>
     </div>
   );
 }

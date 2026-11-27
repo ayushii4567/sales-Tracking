@@ -42,7 +42,7 @@ export default function AppRouter() {
         path="/login"
         element={
           isAuthenticated ? (
-            <Navigate to={isAdmin ? '/admin/dashboard' : '/employee/dashboard'} replace />
+            <Navigate to={isAdmin ? '/admin/visits' : '/employee/visit-action'} replace />
           ) : (
             <LoginPage />
           )

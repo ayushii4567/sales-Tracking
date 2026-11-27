@@ -82,7 +82,7 @@ app.get('/api/health', async (req, res) => {
     status: isDbConnected ? 'online' : 'unhealthy',
     database: isDbConnected ? 'connected' : 'disconnected',
     readyState,
-    system: 'Sales Visit Tracking Enterprise Backend',
+    system: 'INS Track Enterprise Backend',
     timestamp: new Date().toISOString()
   });
 });

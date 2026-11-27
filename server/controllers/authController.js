@@ -20,7 +20,11 @@ export const loginUser = async (req, res) => {
     const trimmedIdentifier = employeeId.trim();
 
     const user = await User.findOne({
-      $or: [{ employeeId: trimmedIdentifier }, { email: trimmedIdentifier.toLowerCase() }]
+      $or: [
+        { employeeId: trimmedIdentifier },
+        { employeeId: trimmedIdentifier.toUpperCase() },
+        { email: trimmedIdentifier.toLowerCase() }
+      ]
     });
 
     if (!user) {

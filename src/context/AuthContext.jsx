@@ -31,11 +31,20 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const logout = useCallback(() => {
-    setCurrentUser(null);
-    setToken('');
     localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
     localStorage.removeItem('token');
+    setCurrentUser(null);
+    setToken('');
   }, []);
+
+  // Automatically clear session if backend rejects active token (401) or account is deactivated (403)
+  useEffect(() => {
+    const handleAuthRevoked = () => {
+      logout();
+    };
+    window.addEventListener('ins:auth-revoked', handleAuthRevoked);
+    return () => window.removeEventListener('ins:auth-revoked', handleAuthRevoked);
+  }, [logout]);
 
   // Verify active token against backend on startup to catch expired/revoked/inactive sessions
   useEffect(() => {
@@ -64,6 +73,9 @@ export function AuthProvider({ children }) {
     try {
       const response = await api.login({ employeeId: identifier, password });
       if (response && response.success && response.token) {
+        // Persist synchronously BEFORE updating state so child DataProvider useEffect reads valid token on first render
+        localStorage.setItem('token', response.token);
+        setStoredData(STORAGE_KEYS.AUTH_USER, response.user);
         setToken(response.token);
         setCurrentUser(response.user);
         return { success: true, user: response.user };
