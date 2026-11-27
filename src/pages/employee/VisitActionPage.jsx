@@ -41,6 +41,7 @@ export default function VisitActionPage() {
 
   // Check-In GPS Capture State
   const [isCapturingGps, setIsCapturingGps] = useState(false);
+  const [gpsAccuracyProgress, setGpsAccuracyProgress] = useState(null);
   const [capturedLocation, setCapturedLocation] = useState(null);
   const [gpsError, setGpsError] = useState(null);
 
@@ -96,13 +97,20 @@ export default function VisitActionPage() {
   const handleRequestBrowserGps = async () => {
     setIsCapturingGps(true);
     setGpsError(null);
+    setGpsAccuracyProgress(null);
 
-    const result = await getCurrentBrowserLocation();
+    const result = await getCurrentBrowserLocation({
+      targetAccuracy: 20,
+      maxWaitTime: 8000,
+      onProgress: (prog) => setGpsAccuracyProgress(prog)
+    });
     setIsCapturingGps(false);
+    setGpsAccuracyProgress(null);
 
     if (result.success) {
       setCapturedLocation(result);
-      showToast('Check-in GPS coordinates captured.', 'success');
+      const accText = result.accuracy <= 25 ? 'High-Precision' : `±${result.accuracy}m`;
+      showToast(`Accurate GPS locked (${accText}).`, 'success');
     } else {
       setGpsError(result.error);
     }
@@ -111,8 +119,17 @@ export default function VisitActionPage() {
   useEffect(() => {
     if (activeVisit) return undefined;
     let cancelled = false;
-    getCurrentBrowserLocation().then((result) => {
+    setIsCapturingGps(true);
+    getCurrentBrowserLocation({
+      targetAccuracy: 25,
+      maxWaitTime: 7000,
+      onProgress: (prog) => {
+        if (!cancelled) setGpsAccuracyProgress(prog);
+      }
+    }).then((result) => {
       if (cancelled) return;
+      setIsCapturingGps(false);
+      setGpsAccuracyProgress(null);
       if (result.success) {
         setCapturedLocation(result);
         setGpsError(null);
@@ -173,7 +190,7 @@ export default function VisitActionPage() {
 
   const handleFetchEndGps = async () => {
     setIsEndingGpsLoading(true);
-    const result = await getCurrentBrowserLocation();
+    const result = await getCurrentBrowserLocation({ targetAccuracy: 25, maxWaitTime: 6000 });
     setIsEndingGpsLoading(false);
     if (result.success) {
       setEndCapturedLocation(result);
@@ -400,10 +417,17 @@ export default function VisitActionPage() {
                 )}
               </div>
 
-              {isCapturingGps || (!capturedLocation && !gpsError) ? (
-                <div className="p-3 rounded-md bg-blue-50 border border-blue-200 flex items-center gap-2.5 text-xs text-blue-900">
-                  <RefreshCw className="w-4 h-4 text-[#1D4ED8] animate-spin shrink-0" />
-                  <span>Requesting device location permission and reading GPS fix...</span>
+              {isCapturingGps ? (
+                <div className="p-3 rounded-md bg-blue-50 border border-blue-200 space-y-1.5 text-xs text-blue-900">
+                  <div className="flex items-center gap-2 font-medium">
+                    <RefreshCw className="w-4 h-4 text-[#1D4ED8] animate-spin shrink-0" />
+                    <span>Locking high-precision GPS coordinates...</span>
+                  </div>
+                  {gpsAccuracyProgress && (
+                    <p className="text-[11px] text-blue-700 pl-6">
+                      Current GPS accuracy: <strong className="font-mono">±{gpsAccuracyProgress.bestAccuracy}m</strong> (triangulating for best fix...)
+                    </p>
+                  )}
                 </div>
               ) : capturedLocation ? (
                 <div className="p-3 rounded-md bg-white border border-emerald-200 space-y-2">
