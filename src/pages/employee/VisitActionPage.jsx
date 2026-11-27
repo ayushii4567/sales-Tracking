@@ -520,7 +520,7 @@ export default function VisitActionPage() {
                       setFormData({ ...formData, customerName: e.target.value });
                       if (formErrors.customerName) setFormErrors({ ...formErrors, customerName: '' });
                     }}
-                    placeholder="e.g. Shree Balaji Hardware"
+                    placeholder="e.g. Organization or shop name"
                     className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
                   />
                   {formErrors.customerName && (
@@ -590,7 +590,7 @@ export default function VisitActionPage() {
                     type="text"
                     value={formData.remarks}
                     onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
-                    placeholder="e.g. Product demo, requirement discussion"
+                    placeholder="e.g. Client meeting, requirement discussion"
                     className="w-full h-10 px-3 rounded-md border border-slate-300 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-600/15"
                   />
                 </div>
