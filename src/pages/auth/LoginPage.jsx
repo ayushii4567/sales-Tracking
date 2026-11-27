@@ -23,6 +23,14 @@ const PORTAL_PRESETS = [
     email: 'admin@inextsoftware.in',
     password: 'Admin@123',
     icon: Briefcase
+  },
+  {
+    role: 'sales',
+    label: 'Sales Representative',
+    description: 'Abhishek Thakur (Field Visits)',
+    email: 'abhi12345lk@gmail.com',
+    password: 'admin123',
+    icon: MapPin
   }
 ];
 
