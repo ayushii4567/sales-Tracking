@@ -10,18 +10,47 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
+  Briefcase,
+  MapPin,
   X
 } from 'lucide-react';
+
+const PORTAL_PRESETS = [
+  {
+    role: 'admin',
+    label: 'Admin Portal',
+    description: 'System Management & Live Tracking',
+    email: 'admin@inextsoftware.in',
+    password: 'Admin@123',
+    icon: Briefcase
+  },
+  {
+    role: 'sales',
+    label: 'Sales Representative',
+    description: 'Field Visits & Client Check-In',
+    email: 'rahul.verma@inextsoftware.in',
+    password: 'Sales@123',
+    icon: MapPin
+  }
+];
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState('admin');
+  const [identifier, setIdentifier] = useState('admin@inextsoftware.in');
+  const [password, setPassword] = useState('Admin@123');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const handleSelectPreset = (preset) => {
+    setSelectedRole(preset.role);
+    setIdentifier(preset.email);
+    setPassword(preset.password);
+    setErrorMessage('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -136,18 +165,62 @@ export default function LoginPage() {
 
         {/* Right Side: Sign-In Form */}
         <div className="lg:col-span-7 p-6 sm:p-9 lg:p-10 flex flex-col justify-center bg-white">
-          <div className="flex items-start justify-between gap-3 mb-6 pb-4 border-b border-slate-200/80">
+          <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-slate-200/80">
             <div>
               <h3 className="text-lg font-semibold text-slate-900 tracking-tight">
                 Sign in to your account
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Enter your email address to continue.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Select your authorized workspace panel below to sign in instantly.
               </p>
             </div>
-            <span className="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-              Authorized Access
+            <span className="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] border border-blue-200">
+              Quick Access
             </span>
+          </div>
+
+          {/* 1-Click Panel Selector */}
+          <div className="mb-5 space-y-1.5">
+            <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Choose Workspace Panel
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {PORTAL_PRESETS.map((preset) => {
+                const Icon = preset.icon;
+                const isSelected = selectedRole === preset.role;
+                return (
+                  <button
+                    key={preset.role}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset)}
+                    className={`p-3 rounded-lg border text-left transition-all cursor-pointer flex items-center justify-between ${
+                      isSelected
+                        ? 'border-[#1D4ED8] bg-blue-50/50 ring-2 ring-blue-600/20 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${
+                        isSelected ? 'bg-[#1D4ED8] text-white' : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 truncate">
+                          {preset.label}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                          {preset.description}
+                        </p>
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0 ml-2" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {errorMessage && (
